@@ -297,7 +297,37 @@ Các checkpoint được lưu tại `archive/html-versions/`:
 | `index.before-liquid-current.html` | Trước hiệu ứng dòng chảy |
 | `index.before-liquid-wave.html` | Trước hiệu ứng sóng lỏng |
 
-**Phiên bản hiện tại:** `v15` (21/11/2026) — `index.html`
+**Phiên bản hiện tại:** `index.html` (cập nhật 25/11/2026). Bản `index.v15-before-v19-upgrade.html` trong `archive/html-versions/` là checkpoint trước khi nâng lên v19.
+
+---
+
+## Quy tắc nghiệp vụ & lưu ý bảo mật (cập nhật 26/11/2026)
+
+Logic nằm trong `src/js/anyen-db.js` (đối tượng `AnyenDB`).
+
+**Đặt bàn (`createReservation`)**
+- Kiểm tra trước khi ghi dữ liệu: ngày/giờ hợp lệ (từ chối `30/02`, `25:99`), số khách là số nguyên ≥ 1, SĐT Việt Nam hợp lệ (khách vãng lai bắt buộc có SĐT).
+- Khách hàng / khách vãng lai không đặt được ngày đã qua hoặc giờ đã qua trong hôm nay. Nhân viên được ghi nhận đơn quá khứ.
+- Số khách vượt sức chứa bàn lớn nhất (hiện 10) bị từ chối; không còn tình trạng xếp 500 khách vào bàn 4 chỗ.
+- **Chống trùng bàn theo khung giờ:** mỗi lượt giữ bàn `DINING_MINUTES = 120` phút. Hai đơn còn hiệu lực (Chờ xác nhận / Đã xác nhận / Đang phục vụ) cùng bàn, cùng ngày, cách nhau dưới 120 phút bị coi là trùng. Đơn đã hủy hoặc đã thanh toán thì nhả bàn.
+- Nếu không chọn bàn, hệ thống tự chọn bàn nhỏ nhất còn trống và đủ chỗ. Nếu chọn bàn cụ thể mà bàn thiếu chỗ hoặc đã bị giữ, hệ thống báo lỗi rõ ràng thay vì tự đổi bàn.
+- Khách chỉ được tạo đơn ở trạng thái `Chờ xác nhận`; nhân viên có thể tạo `Đã xác nhận` hoặc `Đang phục vụ`.
+- Đơn bị từ chối không còn để lại bản ghi khách hàng rác.
+
+**Luồng trạng thái hóa đơn (`transitionInvoiceStatus`)**
+
+```
+Chờ xác nhận → Đã xác nhận → Đang phục vụ → Đã thanh toán
+      ↓              ↓              ↓
+              Đã hủy (từ bất kỳ bước chưa chốt)
+```
+Không nhảy cóc, không lùi trạng thái, không mở lại đơn `Đã thanh toán` / `Đã hủy`.
+
+**Đăng ký:** email đúng định dạng, mật khẩu tối thiểu 4 ký tự, SĐT hợp lệ nếu có nhập.
+
+**Phân quyền đọc dữ liệu (`getVisibleRowsForTable`):** bảng `TAI_KHOAN` (chứa mật khẩu) chỉ quản lý được đọc. Khách vãng lai chỉ xem thực đơn, khu vực, bàn; khách hàng chỉ thấy hóa đơn và hồ sơ của chính mình.
+
+> ⚠️ **Đây là bản concept chạy hoàn toàn trên trình duyệt.** Mật khẩu được lưu **dạng thô** trong `localStorage` (cột tên `mat_khau_ma_hoa` nhưng chưa băm), và các nút "Vào ngay" ở trang đăng nhập dùng đúng chuỗi này để đăng nhập nhanh. Mọi quy tắc phân quyền ở trên chỉ ngăn thao tác sai trên giao diện, không thay thế bảo mật thật. Khi làm bản chính thức cần backend + băm mật khẩu (bcrypt/argon2) + kiểm tra quyền phía server, đồng thời bỏ tính năng đăng nhập nhanh.
 
 ---
 

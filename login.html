@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>An Yên — Đăng nhập & Thành viên</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Ma+Shan+Zheng&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="src/css/anyen-portal.css" />
+  <link rel="stylesheet" href="src/css/anyen-music.css" />
+  <style>
+    .text-\[\#98a59b\] { color: #c4d1c7 !important; }
+    .bg-black\/25, .bg-black\/35 { background-color: rgba(24, 36, 28, 0.72) !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="ay-top-nav"></div>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 lg:py-12 flex items-center">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+      <!-- Left: Brand Story & Space -->
+      <section class="lg:col-span-5 ay-card-mint rounded-3xl p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute -top-24 -left-24 w-64 h-64 bg-[#88f9c0]/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-[#c8792c]/15 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="ay-seal">安</span>
+            <div>
+              <span class="text-[10px] uppercase tracking-[0.22em] text-[#88f9c0] block">An Yên Restaurant</span>
+              <h1 class="ay-serif text-2xl text-[#f4d9a0] font-semibold">Chào mừng trở lại</h1>
+            </div>
+          </div>
+
+          <p class="text-sm text-[#b9c5bc] leading-relaxed">
+            Đăng nhập để đặt bàn nhanh, tích điểm hội viên sau mỗi bữa ăn, hoặc truy cập cổng điều phối dành riêng cho đội ngũ nhà hàng An Yên.
+          </p>
+
+          <div class="rounded-2xl overflow-hidden border border-white/10 bg-[#0b100d] relative group">
+            <img
+              src="assets/images/restaurant-cube-render.png"
+              alt="Không gian nhà hàng An Yên"
+              class="w-full h-52 object-cover object-center opacity-90 group-hover:scale-[1.02] transition-transform duration-500"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0c120e] via-transparent to-transparent"></div>
+            <div class="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-xs">
+              <span class="text-[#f4efe5] font-medium">3 không gian · Sảnh Thủy Mộc · VIP · Hiên Trăng</span>
+              <a href="index.html#space" class="text-[#88f9c0] hover:underline">Xem 3D ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative z-10 mt-6 pt-5 border-t border-white/10 grid grid-cols-3 gap-2.5 text-center">
+          <div class="rounded-xl bg-black/25 border border-white/5 p-2.5">
+            <div class="text-xs font-semibold text-violet-300">Khách hàng</div>
+            <div class="text-[11px] text-[#98a59b] mt-0.5">Đặt bàn & Tích điểm</div>
+          </div>
+          <div class="rounded-xl bg-black/25 border border-white/5 p-2.5">
+            <div class="text-xs font-semibold text-[#88f9c0]">Nhân viên</div>
+            <div class="text-[11px] text-[#98a59b] mt-0.5">Sơ đồ bàn & Phục vụ</div>
+          </div>
+          <div class="rounded-xl bg-black/25 border border-white/5 p-2.5">
+            <div class="text-xs font-semibold text-[#f4d9a0]">Quản lý</div>
+            <div class="text-[11px] text-[#98a59b] mt-0.5">Điều hành toàn diện</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Auth Forms & Quick Demo Accounts -->
+      <section class="lg:col-span-7 ay-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+        <div id="active-session-banner" class="hidden rounded-2xl bg-[#88f9c0]/10 border border-[#88f9c0]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="ay-note text-xs text-[#88f9c0] font-semibold">Bạn đang đăng nhập</div>
+            <div id="active-session-text" class="text-sm text-[#f4efe5] mt-0.5"></div>
+          </div>
+          <a id="active-continue-link" href="dat-ban.html" class="ay-btn-primary px-3.5 py-2 text-xs shrink-0">Tiếp tục →</a>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-4 border-b border-white/10 pb-4 mb-6">
+            <div class="inline-flex p-1 rounded-xl bg-black/35 border border-white/10">
+              <button type="button" id="tab-login" onclick="switchAuthTab('login')"
+                      class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-[#88f9c0] text-[#0b140e]">
+                Đăng nhập
+              </button>
+              <button type="button" id="tab-register" onclick="switchAuthTab('register')"
+                      class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-[#98a59b] hover:text-[#f4efe5]">
+                Đăng ký hội viên
+              </button>
+            </div>
+          </div>
+
+          <!-- Login Form -->
+          <form id="login-form" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+            <div>
+              <label for="login-email" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Email</label>
+              <input id="login-email" name="email" type="email" required placeholder="Nhập email của bạn" class="ay-input" />
+            </div>
+
+            <div>
+              <label for="login-password" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Mật khẩu</label>
+              <div class="relative">
+                <input id="login-password" name="password" type="password" required placeholder="Nhập mật khẩu" class="ay-input pr-16" />
+                <button type="button" id="toggle-pass-btn" onclick="togglePasswordVisibility()"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#98a59b] hover:text-[#88f9c0] px-2 py-1 rounded-md cursor-pointer">
+                  Hiện
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-1 flex flex-col sm:flex-row gap-3">
+              <button type="submit" class="ay-btn-primary px-5 py-3 text-sm flex-1">
+                <span>Đăng nhập ngay</span>
+                <span>→</span>
+              </button>
+              <a href="dat-ban.html" class="ay-btn-ghost px-4 py-3 text-xs sm:text-sm font-medium">
+                Đặt bàn không cần tài khoản
+              </a>
+            </div>
+          </form>
+
+          <!-- Register Form -->
+          <form id="register-form" onsubmit="handleRegisterSubmit(event)" class="hidden space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="reg-name" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Họ và tên</label>
+                <input id="reg-name" name="ho_ten" type="text" required placeholder="Nguyễn An Nhiên" class="ay-input" />
+              </div>
+              <div>
+                <label for="reg-phone" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Số điện thoại</label>
+                <input id="reg-phone" name="so_dien_thoai" type="tel" required placeholder="09xx xxx xxx" class="ay-input" />
+              </div>
+            </div>
+            <div>
+              <label for="reg-email" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Email hội viên</label>
+              <input id="reg-email" name="email" type="email" required placeholder="annhien@gmail.com" class="ay-input" />
+            </div>
+            <div>
+              <label for="reg-pass" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Mật khẩu</label>
+              <input id="reg-pass" name="mat_khau" type="password" required minlength="4" placeholder="Tối thiểu 4 ký tự" class="ay-input" />
+            </div>
+            <div class="ay-note rounded-xl bg-[#88f9c0]/10 border border-[#88f9c0]/25 px-3.5 py-2.5 text-xs text-[#88f9c0]">
+              Tặng ngay 50 điểm tích lũy thành viên khi đăng ký mới tại An Yên.
+            </div>
+            <button type="submit" class="ay-btn-primary w-full py-3 text-sm">
+              Tạo tài khoản & Bắt đầu đặt bàn →
+            </button>
+          </form>
+        </div>
+
+        <!-- Sample Quick Login (Fixed 4 Demo Accounts) -->
+        <div class="pt-5 border-t border-white/10 space-y-3">
+          <div>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[#f4d9a0]">Dùng nhanh 4 tài khoản mẫu</h2>
+            <p class="text-[11px] text-[#98a59b]">Chọn vai trò mẫu để trải nghiệm giao diện Khách hàng, Nhân viên hoặc Quản lý.</p>
+          </div>
+          <div id="demo-accounts-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Registered Accounts in SQL-Schema Database (Separate from Demo Accounts) -->
+        <div id="registered-accounts-section" class="hidden pt-4 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-[#88f9c0]">Tài khoản mới đã lưu vào Database</h2>
+              <p class="text-[11px] text-[#98a59b]">Lưu tách biệt trong bảng <code class="text-[#f4d9a0]">TAI_KHOAN</code> &amp; <code class="text-[#f4d9a0]">KHACH_HANG</code> (không trộn vào 4 tài khoản mẫu).</p>
+            </div>
+            <button type="button" onclick="copyRegisteredSql()" class="ay-btn-ghost px-3 py-1.5 text-[11px] text-[#88f9c0] border-[#88f9c0]/35">
+              Xuất SQL INSERT
+            </button>
+          </div>
+          <div id="registered-accounts-list" class="space-y-2"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="src/js/anyen-db.js"></script>
+  <script src="src/js/anyen-ui.js"></script>
+  <script src="src/js/anyen-music.js"></script>
+  <script>
+    function getRedirectTarget(roleGroup) {
+      if (roleGroup === 'CUSTOMER') return 'dat-ban.html';
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get('next');
+      if (next && /^[a-zA-Z0-9_-]+\.html([?#].*)?$/.test(next)) {
+        return next;
+      }
+      return 'admin.html';
+    }
+
+    function renderSessionNotice() {
+      const ctx = AnyenDB.getSessionContext();
+      const banner = document.getElementById('active-session-banner');
+      if (ctx.authenticated) {
+        banner.classList.remove('hidden');
+        document.getElementById('active-session-text').innerHTML =
+          `<strong>${AnyenDB.escapeHtml(ctx.displayName)}</strong> (${AnyenDB.escapeHtml(ctx.account.email)}) — ${AnyenUI.getRoleBadge(ctx.roleName)}`;
+        document.getElementById('active-continue-link').href = getRedirectTarget(ctx.roleGroup);
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById('login-form');
+      const regForm = document.getElementById('register-form');
+      const tLogin = document.getElementById('tab-login');
+      const tReg = document.getElementById('tab-register');
+
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        tLogin.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-[#88f9c0] text-[#0b140e]';
+        tReg.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-[#98a59b] hover:text-[#f4efe5]';
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        tReg.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-[#88f9c0] text-[#0b140e]';
+        tLogin.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer text-[#98a59b] hover:text-[#f4efe5]';
+      }
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('login-password');
+      const btn = document.getElementById('toggle-pass-btn');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = 'Ẩn';
+      } else {
+        input.type = 'password';
+        btn.textContent = 'Hiện';
+      }
+    }
+
+    function renderDemoAccounts() {
+      const store = AnyenDB.getDB();
+      const grid = document.getElementById('demo-accounts-grid');
+      const allAccounts = store.TAI_KHOAN || [];
+      // Chỉ giữ 4 tài khoản mẫu gốc (id <= 4), không trộn tài khoản mới đăng ký vào đây
+      const demoAccounts = allAccounts.filter(function (acc) { return Number(acc.id) <= 4; });
+
+      grid.innerHTML = demoAccounts.map(function (acc) {
+        const role = AnyenDB.getRoleForAccount(acc);
+        const roleName = role ? role.ten_vai_tro : 'Khác';
+        const nv = (store.NHAN_VIEN || []).find(function (n) { return Number(n.tai_khoan_id) === Number(acc.id); });
+        const kh = (store.KHACH_HANG || []).find(function (k) { return Number(k.tai_khoan_id) === Number(acc.id); });
+        const ownerName = nv ? nv.ho_ten : (kh ? kh.ho_ten : acc.email);
+        const subtitle = nv ? nv.chuc_vu : (kh ? `${kh.diem_tich_luy} điểm tích lũy` : 'Tài khoản hệ thống');
+        const locked = !Boolean(acc.dang_hoat_dong);
+
+        return `
+          <div class="rounded-xl border ${locked ? 'border-rose-500/25 bg-rose-950/15' : 'border-white/10 bg-black/25 hover:border-[#88f9c0]/40'} p-3 transition flex flex-col justify-between gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-[#f4efe5] truncate">${AnyenDB.escapeHtml(ownerName)}</div>
+                <div class="text-[11px] text-[#98a59b] truncate">${AnyenDB.escapeHtml(subtitle)}</div>
+              </div>
+              ${locked ? '<span class="ay-badge ay-badge-rose">Đang khóa</span>' : AnyenUI.getRoleBadge(roleName)}
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-[#98a59b] truncate">${AnyenDB.escapeHtml(acc.email)}</span>
+              <button type="button" onclick="quickLogin('${AnyenDB.escapeHtml(acc.email)}', '${AnyenDB.escapeHtml(acc.mat_khau_ma_hoa)}')"
+                      class="px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0 ${locked ? 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30' : 'bg-[#88f9c0]/15 text-[#88f9c0] hover:bg-[#88f9c0]/25'} transition cursor-pointer">
+                ${locked ? 'Kiểm tra khóa' : 'Vào ngay →'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderRegisteredAccounts();
+    }
+
+    function renderRegisteredAccounts() {
+      const store = AnyenDB.getDB();
+      const sec = document.getElementById('registered-accounts-section');
+      const list = document.getElementById('registered-accounts-list');
+      const customAccs = (store.TAI_KHOAN || []).filter(function (acc) { return Number(acc.id) > 4; });
+      if (!customAccs.length) {
+        sec.classList.add('hidden');
+        return;
+      }
+      sec.classList.remove('hidden');
+      list.innerHTML = customAccs.map(function (acc) {
+        const kh = (store.KHACH_HANG || []).find(function (k) { return Number(k.tai_khoan_id) === Number(acc.id); });
+        return `
+          <div class="rounded-xl border border-[#88f9c0]/25 bg-[#1b2b20] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-[#f4efe5] truncate">${AnyenDB.escapeHtml(kh ? kh.ho_ten : acc.email)} <span class="text-[#88f9c0]">(ID #${acc.id})</span></div>
+              <div class="text-[11px] text-[#98a59b] truncate">${AnyenDB.escapeHtml(acc.email)}${kh && kh.so_dien_thoai ? ' · ' + AnyenDB.escapeHtml(kh.so_dien_thoai) : ''}</div>
+            </div>
+            <button type="button" onclick="quickLogin('${AnyenDB.escapeHtml(acc.email)}', '${AnyenDB.escapeHtml(acc.mat_khau_ma_hoa)}')"
+                    class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#88f9c0]/15 text-[#88f9c0] hover:bg-[#88f9c0]/25 cursor-pointer shrink-0">
+              Đăng nhập →
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyRegisteredSql() {
+      const store = AnyenDB.getDB();
+      const customAccs = (store.TAI_KHOAN || []).filter(function (acc) { return Number(acc.id) > 4; });
+      if (!customAccs.length) return;
+      const escSql = function (v) { return String(v || '').replace(/'/g, "''"); };
+      const lines = customAccs.map(function (acc) {
+        const kh = (store.KHACH_HANG || []).find(function (k) { return Number(k.tai_khoan_id) === Number(acc.id); });
+        const s1 = `INSERT INTO TAI_KHOAN (id, vai_tro_id, email, mat_khau_ma_hoa, dang_hoat_dong, ngay_tao) VALUES (${acc.id}, ${acc.vai_tro_id}, '${escSql(acc.email)}', '${escSql(acc.mat_khau_ma_hoa)}', ${acc.dang_hoat_dong ? 1 : 0}, '${escSql(acc.ngay_tao)}');`;
+        const s2 = kh ? `\nINSERT INTO KHACH_HANG (id, tai_khoan_id, ho_ten, so_dien_thoai, diem_tich_luy, ngay_tao) VALUES (${kh.id}, ${acc.id}, N'${escSql(kh.ho_ten)}', '${escSql(kh.so_dien_thoai)}', ${kh.diem_tich_luy || 0}, '${escSql(kh.ngay_tao)}');` : '';
+        return s1 + s2;
+      }).join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lines).then(function () {
+          AnyenUI.showToast('Đã sao chép câu lệnh SQL INSERT vào clipboard!');
+        }).catch(function () {
+          AnyenUI.showToast('Đã tạo SQL INSERT (xem Console).');
+          console.log(lines);
+        });
+      } else {
+        console.log(lines);
+        AnyenUI.showToast('Đã xuất SQL INSERT ra Console.');
+      }
+    }
+
+    function quickLogin(email, pass) {
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-password').value = pass;
+      const res = AnyenDB.login(email, pass);
+      if (!res.ok) {
+        AnyenUI.showToast(res.error, 'error');
+        return;
+      }
+      AnyenUI.showToast(`Xin chào ${res.context.displayName} (${res.context.roleName})`);
+      setTimeout(function () {
+        window.location.href = getRedirectTarget(res.context.roleGroup);
+      }, 300);
+    }
+
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      const fd = new FormData(event.target);
+      const res = AnyenDB.login(fd.get('email'), fd.get('password'));
+      if (!res.ok) {
+        AnyenUI.showToast(res.error, 'error');
+        return;
+      }
+      AnyenUI.showToast(`Đăng nhập thành công (${res.context.roleName})`);
+      setTimeout(function () {
+        window.location.href = getRedirectTarget(res.context.roleGroup);
+      }, 300);
+    }
+
+    function handleRegisterSubmit(event) {
+      event.preventDefault();
+      const fd = new FormData(event.target);
+      const res = AnyenDB.registerCustomer({
+        ho_ten: fd.get('ho_ten'),
+        so_dien_thoai: fd.get('so_dien_thoai'),
+        email: fd.get('email'),
+        mat_khau: fd.get('mat_khau')
+      });
+      if (!res.ok) {
+        AnyenUI.showToast(res.error, 'error');
+        return;
+      }
+      AnyenUI.showToast('Đăng ký hội viên thành công! Tặng bạn 50 điểm tích lũy.');
+      setTimeout(function () {
+        window.location.href = 'dat-ban.html';
+      }, 400);
+    }
+
+    document.getElementById('ay-top-nav').innerHTML = AnyenUI.renderTopNav('login');
+    AnyenUI.bindTopNavEvents(function () {
+      document.getElementById('ay-top-nav').innerHTML = AnyenUI.renderTopNav('login');
+      AnyenUI.bindTopNavEvents();
+      renderSessionNotice();
+    });
+    renderSessionNotice();
+    renderDemoAccounts();
+  </script>
+</body>
+</html>
