@@ -1,0 +1,161 @@
+/* An Yên — giấy gạo, trà nhạt và mực xanh rừng */
+:root {
+  color-scheme: light;
+  --rice:#f7f3e8; --ivory:#fffcf5; --tea:#e3ecdf; --forest:#203c30;
+  --jade:#246347; --leaf:#486052; --edge:#b9c6b6; --ochre:#76501d;
+  --bg:var(--rice); --panel:var(--ivory); --paper:var(--forest); --mint:var(--jade);
+  --cream:var(--forest); --muted:var(--leaf); --orange:var(--ochre); --line:var(--edge);
+  --ay-bg:var(--rice); --ay-bg-elevated:var(--ivory); --ay-panel:var(--ivory);
+  --ay-panel-2:var(--tea); --ay-panel-hover:#d5e3d4; --ay-paper:var(--forest);
+  --ay-mint:var(--jade); --ay-muted:var(--leaf); --ay-cream:var(--forest);
+  --ay-orange:var(--ochre); --ay-line:var(--edge); --ay-line-mint:#94b29e; --ay-line-gold:#cbb998;
+}
+body { background:var(--rice); color:var(--forest); }
+:focus-visible { outline:2px solid var(--jade); outline-offset:3px; }
+header,.ay-glass { background:rgba(247,243,232,.97); border-color:var(--edge); }
+.hero { background:radial-gradient(ellipse at 74% 48%,#dce8d6 0%,transparent 43%),var(--rice); }
+.glow { background:radial-gradient(ellipse,#cfdfc6 0%,#e0ead9 42%,transparent 72%); }
+.hero h1 { text-shadow:none; }
+.mark,.ay-seal { color:#ffe3ac; }
+.brand-sub,.links,.intro,.two p,.list,.cube-hint,.hs-card-desc { color:var(--leaf); }
+.two,.ops { background:var(--tea); }
+.booking-area { background:var(--rice); }
+.beast-label,.hs-card,.booking,.dashboard,.ay-card { background:var(--ivory); border-color:var(--edge); box-shadow:0 8px 24px #334a3420; }
+.ay-card-mint,.map,.stat { background:#e5eee1; border-color:#a1b6a2; }
+.ay-table th { background:var(--tea); }
+.field input,.field select,.ay-input,.ay-select,.ay-textarea,.ay-select option {
+  background:var(--ivory); color:var(--forest); border-color:#a5b4a4;
+}
+.ay-input::placeholder,.ay-textarea::placeholder,.field input::placeholder { color:#657567; }
+.ay-input:focus,.ay-select:focus,.ay-textarea:focus { background:var(--ivory); border-color:var(--jade); }
+.primary,.hs-card-cta,.ay-btn-primary,.mv-btn.on,.hs-pill.active,.mv-btn:hover,.hs-pill:hover {
+  background:var(--jade); color:#fffdf6; border-color:var(--jade);
+}
+.outline,.mv-btn,.hs-pill,#wakeDragon,.ay-btn-ghost,.ay-btn-gold { background:var(--ivory); color:var(--jade); border-color:#91a895; }
+.mv-btn.on,.mv-btn:hover,.hs-pill.active,.hs-pill:hover { background:var(--jade); color:white; }
+.model-frame { background:radial-gradient(ellipse,#d4e2cf,var(--tea)); border-color:#a9bba6; }
+.live,.navbtn { color:var(--jade); border-color:#8fa993; }
+.floor { background:#eff4eb; border-color:#afbfac; }
+[data-table-tone="free"] { --table-color:#205d40; --table-bg:#dcebdc; }
+[data-table-tone="pending"] { --table-color:#80500b; --table-bg:#f7e4b9; }
+[data-table-tone="busy"] { --table-color:#962e36; --table-bg:#f6dedc; }
+[data-table-tone="maint"] { --table-color:#4b5751; --table-bg:#dfe4df; }
+.badge,.ay-badge-mint,.ay-badge-emerald { background:#dcebdc; color:#205d40; border-color:#9dbca3; }
+.badge.pending,.ay-badge-amber { background:#f7e4b9; color:#80500b; border-color:#cfab64; }
+.badge.busy,.ay-badge-rose { background:#f6dedc; color:#962e36; border-color:#d7a3a2; }
+.ay-badge-slate,.invoice-step:not([aria-current]) { background:#e8ebe5; color:#4b5751; border-color:#b7c1b6; }
+.ay-badge-violet { background:#ece3ef; color:#624274; }
+.clear-cart { background:#f6dedc; color:#8b2932; border-color:#b96c72; }
+.clear-cart:hover:enabled,.clear-cart:focus-visible { background:#f2c8c7; }
+.member-wallet h3 { color:var(--forest); }
+.member-wallet,.member-wallet li { border-color:var(--edge); }
+.mu-fab,.mu-bar,.mu-pl,.mu-toast { background:var(--ivory); color:var(--forest); border-color:var(--edge); }
+.mu-dock,.mu-fab { --paper:var(--forest); --muted:var(--leaf); --mint:var(--jade); }
+.mu-btn,.mu-link,.mu-plbtn,.mu-sm { background:var(--tea); color:var(--forest); border-color:var(--edge); }
+.mu-btn:hover,.mu-btn.on,.mu-play,.mu-play:hover { color:white; background:var(--jade); }
+.mu-plhead,.mu-row { color:var(--forest); }
+.mu-badge { background:var(--jade); color:white; }
+#loader { --mint:#88f9c0; --cream:#f4d9a0; --paper:#f4efe5; --muted:#bbc6bc; color:var(--paper); color-scheme:dark; }
+
+
+/* Portal utility colors for server-rendered and dynamically added controls. */
+.bg-\[\#0b100d\],
+.bg-\[\#101812\]\/80,
+.bg-\[\#101c14\]\/95,
+.bg-\[\#111913\],
+.bg-\[\#18241c\],
+.bg-\[\#1a261e\],
+.bg-\[\#1b2b20\],
+.bg-\[\#1c2b21\],
+.bg-\[\#24352a\],
+.bg-\[\#c8792c\]\/15,
+.bg-white,
+.bg-white\/10,
+.bg-white\/5,
+.hover\:bg-white\/10:hover,
+.hover\:bg-white\/15:hover,
+.hover\:bg-white\/20:hover,
+.hover\:bg-white\/5:hover { background-color:var(--ivory); }
+.bg-\[\#88f9c0\] { background-color:var(--jade); }
+.bg-\[\#88f9c0\]\/10,
+.bg-\[\#88f9c0\]\/15,
+.bg-\[\#88f9c0\]\/20,
+.bg-black\/20,
+.bg-black\/25,
+.bg-black\/30,
+.bg-black\/35,
+.bg-black\/40,
+.hover\:bg-\[\#88f9c0\]\/25:hover,
+.hover\:bg-\[\#88f9c0\]\/30:hover { background-color:var(--tea) !important; }
+.bg-amber-950\/30,
+.bg-amber-950\/45,
+.bg-amber-950\/95 { background-color:#f8e7c3; }
+.bg-emerald-950\/35 { background-color:#e0eddf; }
+.bg-rose-950\/15,
+.bg-rose-950\/20,
+.bg-rose-950\/40,
+.bg-rose-950\/45,
+.bg-rose-950\/50,
+.bg-rose-950\/60,
+.bg-rose-950\/95,
+.hover\:bg-rose-900\/50:hover,
+.hover\:bg-rose-900\/60:hover,
+.hover\:bg-rose-900\/70:hover { background-color:#f5deda; }
+.border-\[\#88f9c0\],
+.border-\[\#88f9c0\]\/25,
+.border-\[\#88f9c0\]\/30,
+.border-\[\#88f9c0\]\/35,
+.border-\[\#88f9c0\]\/40,
+.border-\[\#88f9c0\]\/50,
+.border-\[\#88f9c0\]\/60,
+.hover\:border-\[\#88f9c0\]\/40:hover,
+.hover\:border-\[\#88f9c0\]\/45:hover,
+.hover\:border-\[\#88f9c0\]\/55:hover { border-color:#95ae98; }
+.border-white\/10,
+.border-white\/15,
+.border-white\/5 { border-color:var(--edge); }
+.from-\[\#0c120e\],
+.from-\[\#142d28\],
+.from-\[\#1f3325\],
+.from-\[\#2c1a22\],
+.from-\[\#332215\] { --tw-gradient-from:#e0e9da; }
+.hover\:text-\[\#88f9c0\]:hover,
+.text-\[\#88f9c0\],
+.text-\[\#88f9c0\]\/80,
+.text-emerald-200 { color:var(--jade); }
+.hover\:text-\[\#f4efe5\]:hover,
+.hover\:text-white:hover,
+.text-\[\#f4d9a0\],
+.text-\[\#f4efe5\],
+.text-\[\#faf6ee\],
+.text-white { color:var(--forest); }
+.hover\:text-rose-200:hover,
+.text-rose-200,
+.text-rose-300,
+.text-rose-400 { color:#902c37; }
+.text-\[\#0b140e\] { color:#fffdf6; }
+.text-\[\#64748b\],
+.text-\[\#98a59b\],
+.text-\[\#b9c4bb\],
+.text-\[\#b9c5bc\],
+.text-\[\#c4cec6\],
+.text-\[\#c4d1c7\],
+.text-\[\#d2dbd4\],
+.text-\[\#e2ece4\] { color:var(--leaf) !important; }
+.text-\[\#c8792c\],
+.text-amber-200,
+.text-amber-300 { color:var(--ochre); }
+.to-\[\#0b120e\],
+.to-\[\#0c120e\],
+.to-\[\#0d120f\],
+.to-\[\#0e120f\] { --tw-gradient-to:#f6f0e3; }
+.via-\[\#101e1b\],
+.via-\[\#131e17\],
+.via-\[\#1a1518\],
+.via-\[\#1d1712\] { --tw-gradient-stops:var(--tw-gradient-from), #edf0e5, var(--tw-gradient-to); }
+.photo-caption { padding:.4rem .55rem; border-radius:.5rem; background:rgba(255,252,245,.96); }
+.dragon3d { filter:drop-shadow(0 14px 18px #35583d35); }
+.ay-input::placeholder,.ay-textarea::placeholder { opacity:1; }
+.mu-glass { background:var(--ivory); border-color:var(--edge); }
+.mu-glass::before { background:linear-gradient(90deg,transparent,#adc4af,transparent); }
+.mu-fab:hover,.mu-btn:hover { color:white; background:var(--jade); }

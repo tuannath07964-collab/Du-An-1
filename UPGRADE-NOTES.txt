@@ -1,102 +1,34 @@
-AN YEN RESERVATION CONCEPT — GHI CHÚ PHIÊN BẢN & HIỆN TRẠNG MÃ NGUỒN
-Cập nhật tài liệu: 2026-11-27
+AN YÊN — HƯỚNG DẪN NÂNG CẤP 28/11/2026
 
-Lưu ý quan trọng cho người tiếp nhận sau:
-Tài liệu này thay thế nội dung UPGRADE-NOTES.txt cũ (vốn mô tả các thay đổi chưa từng có trong code thực tế như hotspot 46px, bỏ nút chọn file nhạc, bảng GTA-style lọc ambient/piano/jazz, mảng `publisherTracks`, v.v.). Toàn bộ nội dung dưới đây phản ánh đúng hiện trạng thực tế của thư mục mã nguồn hiện tại.
+01/12/2026 — Thêm backend Java 21 thử nghiệm dùng bộ nhớ tại cổng 8081, API chọn bàn, tạo đơn, tra phiếu và xác nhận tại quầy. Hướng dẫn khởi động và kiểm thử trong README.md. Không cần chạy SQL.
 
-========================================================================
-1. TỔNG QUAN PHIÊN BẢN HIỆN TẠI
-========================================================================
-Dự án đã mở rộng từ bản single-file (`index.html` v15) sang mô hình web portal đa trang chạy hoàn toàn trên trình duyệt (dùng `localStorage` + `IndexedDB`, chưa có backend):
 
-- `index.html` (~3.43 MB):
-  - Màn hình mở đầu (KVCore Canvas 2D + GSAP 3.12.5). Đã bỏ nút Bỏ qua (`#skip`) khỏi DOM; quay lại trong cùng phiên hoặc có `#hash` sẽ kích hoạt `fastReturn` để mờ dần sau ~880ms.
-  - Hero 3D Linh Long (`<model-viewer>` 4.4.0, nhúng base64 từ `guardian-dragon-rigged.glb`): chạy `AnYen_Roar` (3.4s) rồi chuyển sang `AnYen_Life` (12s) và lặp lại `AnYen_Roar` mỗi 9.5s; kèm hiệu ứng nghiêng theo con trỏ (`pointermove`).
-  - Không gian 3D (`#restaurantModel`, nhúng base64 từ `restaurant-cube.glb`): có 5 hotspot tương tác (`hotspot-counter`, `hotspot-sanh`, `hotspot-vip`, `hotspot-garden`, `hotspot-entry`, chấm 22px trên desktop / 18px trên mobile), ẩn/hiện theo dải góc quay `data-vis-min` / `data-vis-max`, cùng thanh công cụ đặt lại góc nhìn, zoom, tự xoay, danh sách điểm.
-  - Đặt bàn nhanh (`#bookform`) & bảng xem trước điều phối (`#opsPreview`) lấy dữ liệu động từ `AnyenDB`.
-  - Trình phát nhạc inline (nút tròn `#muFab`, visualizer slime/metaball `MusCore`, cho phép `+ Thêm nhạc`, kéo-thả file, lưu `IndexedDB` `anyen-music`, đồng bộ qua `localStorage['anyen.musicState']`).
-- `login.html`:
-  - Đăng nhập / Đăng ký hội viên (+50 điểm thưởng), đăng nhập nhanh tài khoản mẫu và xuất câu lệnh SQL INSERT.
-- `dat-ban.html`:
-  - Luồng đặt bàn 3 bước: Chọn ngày/giờ/số khách → Chọn khu vực/bàn (có modal hỗ trợ bàn đang bận/đã đặt) → Chọn món đặt trước & mã ưu đãi (`ANYEN10`, `LINHLONG50K`, `VIP15`).
-  - Tab `#mine`: Tra cứu đơn theo SĐT (khách vãng lai) hoặc xem thẻ thành viên & lịch sử đơn (khách đã đăng nhập), hỗ trợ hủy đơn ở trạng thái `Chờ xác nhận`.
-- `admin.html` (và `quan-ly.html` chuyển hướng sang `admin.html`):
-  - Cổng nội bộ phân 2 nhóm giao diện: Nhân viên (`map`, `orders`, `customers`) và Quản lý (`dashboard`, `catalog`, `staff`, `advanced` CRUD 11 bảng, sao lưu JSON, khôi phục dữ liệu mẫu).
-  - Slide-over drawer xử lý hóa đơn với chế độ xem an toàn, thêm món theo giai đoạn (`ADD_STAGED`), điều chỉnh món có hộp thoại xác nhận và khóa cứng khi đã thanh toán/hủy.
-- `src/js/anyen-db.js`:
-  - CSDL 11 bảng (`VAI_TRO`, `TAI_KHOAN`, `NHAN_VIEN`, `KHACH_HANG`, `KHU_VUC`, `BAN`, `DANH_MUC`, `MON_AN`, `HOA_DON`, `CHI_TIET_HOA_DON`, `LICH_SU_HOA_DON`) lưu trong `localStorage['erd_11_thuc_the_nha_hang_v1']`.
-  - Khung giờ giữ bàn `DINING_MINUTES = 120` phút; luồng trạng thái `INVOICE_STATUS_FLOW`.
-- `src/js/anyen-ui.js` & `src/css/anyen-portal.css`:
-  - Thanh điều hướng dùng chung, toast, hộp thoại xác nhận, badge trạng thái và ảnh SVG minh họa món ăn.
-- `src/js/anyen-music.js` & `src/css/anyen-music.css`:
-  - Widget trình phát nhạc dùng cho `login.html` và `dat-ban.html` (không gắn vào `admin.html`; không có canvas visualizer).
-- `music/playlist.json` & `music/Phong thanh - Van Mai Huong.mp3`:
-  - Playlist hiện có 1 bài (`"tracks": [...]`), thư mục `music/covers/` đang trống.
-- `3d-source/scripts/create_restaurant_model.py`:
-  - Script Blender Python API dựng mô hình nhà hàng `restaurant-cube`.
-- `archive/`:
-  - Chứa 11 bản HTML lịch sử (~143 MB, gồm `index.v15-before-v19-upgrade.html` và 10 bản `index.before-*.html`) và `archive/old-models/guardian-dragon.glb` (10 MB).
-- Thư mục đang trống: `tools/`, `src/components/`, `assets/audio/`, `assets/fonts/`, `assets/textures/`, `music/covers/`.
+## 01/12/2026 · Sắp xếp mã nguồn
 
-========================================================================
-2. PHỤ THUỘC & CÁCH CHẠY HIỆN TẠI
-========================================================================
-- Nên chạy qua local HTTP server (ví dụ `python -m http.server 8080`) để `fetch('music/playlist.json')` không bị chặn như khi mở trực tiếp bằng `file://`.
-- Các trang cần kết nối mạng để tải thư viện CDN:
-  - `index.html`: `model-viewer` 4.4.0 (`ajax.googleapis.com`), `gsap` 3.12.5 (`cdnjs.cloudflare.com`), Google Fonts (`Bangers`, `Playfair Display`, `Source Sans 3`, `Permanent Marker`, `Ma Shan Zheng`).
-  - `login.html`, `dat-ban.html`, `admin.html`: Tailwind Play CDN (`cdn.tailwindcss.com`) và Google Fonts. (`quan-ly.html` chưa nhúng Google Fonts).
+[Changed] Tách CSS và JavaScript khỏi các trang HTML, tập trung mã giao diện trong `frontend/src/`. Chạy `node --test tests/check-reservations.cjs` từ thư mục gốc. Dữ liệu trình duyệt tiếp tục dùng các khóa hiện tại.
 
-========================================================================
-3. CÁC LỖI & ĐIỂM CHẮP VÁ ĐÃ GHI NHẬN (CHƯA SỬA)
-========================================================================
-Người phát triển tiếp theo cần lưu ý các vấn đề sau trước khi nâng cấp hoặc sửa lỗi:
 
-[A] Trình phát nhạc (đang tách làm 2 bản lệch nhau)
-1. `index.html` lỗi đọc `music/playlist.json`: gọi `pl.map(...)` trực tiếp lên object `{"tracks": [...]}` nên luôn ném `TypeError` và rơi về mảng dự phòng `BUNDLED_FB`. `src/js/anyen-music.js` đã xử lý `data.tracks` nhưng `index.html` chưa cập nhật.
-2. `index.html` trỏ `coverSrc: "music/covers/phong-thanh.jpg"` không tồn tại (gây 404).
-3. `index.html` khi chuyển từ trang khác quay lại nếu nhạc đang ở trạng thái phát (`anyen.musicState.playing = true`) sẽ bị trình duyệt chặn autoplay và bật toast lỗi `"Không phát được bài này"` (thiếu cơ chế `resumeOnClick` như `anyen-music.js`).
-4. `index.html` bị rò rỉ `AudioContext` khi phát trên `file://` (`ensureGraph` tạo `new AC()` rồi bỏ qua không gọi `close()`); cho phép xóa nhầm cả bài mặc định trong list; nút `"Xóa hết"` lại tự nạp lại `BUNDLED_FB` sau 200ms; biến `dirty` gán trước dòng khai báo `let dirty`; `setMedia()` ghi cứng artist `"An Yên"`; lưu sync bằng mẹo `Date.now() % 400 < 90` và thiếu lưu khi kéo thanh tua (`seek.change`).
-5. `src/js/anyen-music.js` hiển thị khung `.mu-drop` ("Kéo thả bài hát vào đây") nhưng không cài sự kiện `dragenter`/`dragover`/`drop`; chọn file thiếu lọc trùng, thiếu reset `fileIn.value`, thiếu đọc thời lượng (`probe`), thiếu phím Enter/Space trên `#muAdd`.
-6. `src/js/anyen-music.js` khi xóa bài đứng trước bài đang phát (`i < cur`) không giảm `cur`, xóa hết bài không dừng `audio`, không gọi `URL.revokeObjectURL`; hàm `load(..., startTime)` có thể chồng listener `loadedmetadata`; âm lượng tính tuyến tính (`v`) lệch với `index.html` (`v*v`); nối danh sách IDB không sort theo `order` nên dễ lệch chỉ số `cur` giữa các trang; `bShuf`/`bRep`/`bMute` không cập nhật `aria-label`; thiếu sự kiện `audio` `error`; biến `chipTok` khai báo nhưng không kiểm tra.
-7. `src/css/anyen-music.css` khai báo biến lên `:root` toàn cục (`--mint`, `--cream`...) và thiếu style `.is-drag`, `.mu-rip`, `:focus-visible`.
+Giao diện giấy gạo và xanh trà dùng bảng màu chung trong frontend/src/css/daylight.css. Nút chính màu xanh ngọc đậm; sắc cam, đỏ và xám phân biệt trạng thái bàn.
 
-[B] Cơ sở dữ liệu & Nghiệp vụ (`src/js/anyen-db.js`)
-1. Sai lệch dữ liệu mẫu seed:
-   - `HOA_DON #3`: `tong_tien_goc` ghi `1.475.000 đ` nhưng tổng `CHI_TIET_HOA_DON` chỉ là `1.425.000 đ` (lệch 50.000 đ).
-   - `HOA_DON #5`: `tong_tien_goc` ghi `685.000 đ` nhưng tổng `CHI_TIET_HOA_DON` chỉ là `635.000 đ` (lệch 50.000 đ); `LICH_SU_HOA_DON` nhảy cóc từ `Chờ xác nhận` sang `Đang phục vụ -> Đã thanh toán`.
-   - `HOA_DON #4`: log tạo bởi tài khoản #4 (lễ tân) nhưng `nhan_vien_id` trên đơn lại là `null`.
-2. Hệ thống RBAC (`getAllowedEntitiesForRole`, `canCreateInTable`, `canUpdateInTable`, `canDeleteInTable`, `getVisibleRowsForTable`) hiện là code chết — không có trang nào gọi, mọi trang đều đọc thẳng `AnyenDB.getDB()`.
-3. `transitionInvoiceStatus` không kiểm tra quyền hay chủ đơn; khi chưa đăng nhập, `getActorAccountId()` fallback về `TAI_KHOAN[0]` (Quản lý `id=1`) khiến thao tác của khách vãng lai bị ghi log dưới tên Quản lý.
-4. Xung đột giữa kiểm tra trùng theo khung giờ (`findTableConflict`) và trạng thái `BAN.trang_thai` toàn cục: đơn đặt cho ngày tương lai làm bàn đổi thành `Đã xác nhận` ngay hiện tại, còn đơn `Chờ xác nhận` thì không cập nhật lên `BAN.trang_thai`.
-5. `recalculateHoaDonTotals` không đặt `tien_giam = 0` khi `ma_voucher` bị xóa hoặc không hợp lệ.
-6. `createReservation`:
-   - Tìm khách cũ theo SĐT chỉ bỏ khoảng trắng (`\s+`), trong khi `isValidPhone` cho phép `.`, `-`, `( )`, `+84` -> dễ tạo khách hàng trùng.
-   - Khi đã đăng nhập tài khoản khách hàng, tên và SĐT nhập mới trong form bị bỏ qua.
-   - Không kiểm tra `mon.con_phuc_vu`, giữ nguyên `ma_voucher` sai vào hóa đơn, và tạo đơn trực tiếp trạng thái `Đang phục vụ` thì `ngay_xac_nhan` bị để `null`.
-7. `addOrUpdateOrderItem` chấp nhận số lượng thập phân (ví dụ `1.5`).
-8. `registerCustomer` `.trim()` mật khẩu khi lưu còn `login` không `.trim()`. Mật khẩu vẫn lưu dạng thô trong `localStorage`.
+Ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại. Đặt bàn giữ một lượt, hủy đơn trả lại lượt, thanh toán dùng một lượt. Thanh tiến trình thu ngân hiển thị ba mốc; bước xác nhận giữ bàn vẫn được ghi trong nhật ký.
 
-[C] Các trang Portal (`login.html`, `dat-ban.html`, `admin.html`, `anyen-ui.js`, `anyen-portal.css`)
-1. `login.html` hardcode `id <= 4` để tách 4 tài khoản mẫu, làm 2 tài khoản seed `#5` (hội viên VIP) và `#6` (nhân viên đang khóa) rơi nhầm sang mục "Tài khoản mới đã lưu vào Database" và bị xuất SQL INSERT.
-2. `login.html` và `admin.html` nhúng trực tiếp mật khẩu thô vào `onclick="quickLogin(..., '...')"`; dùng `escapeHtml` bên trong chuỗi `'...'` của JS không chống được ký tự `'` hoặc `\`.
-3. Vá CSS tương phản (`.text-[#98a59b]`, `.bg-black/*`) bằng `<style>` `!important` cục bộ chỉ có ở `login.html` (thiếu `.bg-black/30`) và `dat-ban.html`, nhưng bị thiếu hoàn toàn ở `admin.html` (nơi dùng `.text-[#98a59b]` tới 64 lần).
-4. `src/css/anyen-portal.css` ép tất cả `h1, h2, h3` dùng font `Bangers` với `font-weight: 400 !important` làm nhiều tiêu đề nhỏ (`text-sm font-semibold`...) bị vỡ kiểu và mất độ đậm; toast/confirm bị ép sang `Playfair Display`.
-5. `dat-ban.html`:
-   - Đổi ngày/giờ chỉ gọi `updateSummary()`, không gọi `renderZoneTables()`; click bàn có `BAN.trang_thai` bận bị chặn bất kể chọn ngày/giờ khác; lần đầu load gọi `pickAvailableTable(guests, null)` thiếu ngày giờ.
-   - `#res-guests` thiếu các mức khách lẻ `1, 3, 5, 7, 9`; thiếu `hashchange` listener nên bấm "Lịch hẹn của tôi" (`dat-ban.html#mine`) trên navbar khi đang ở `dat-ban.html` không tự chuyển tab.
-   - `openBusyTableModal`: `findActiveInvoiceForTable` sort theo `id` thay vì ưu tiên đơn `Đang phục vụ`; so khớp SĐT chỉ bỏ `\s+`; `callStaffForTable` không cập nhật `ngay_cap_nhat`; cho phép gọi thêm món cả trên đơn `Chờ xác nhận`.
-   - Lịch sử tiến trình chỉ hiện `HH:MM`, không hiện ngày.
-6. `admin.html`:
-   - Dashboard: tiêu đề ghi "hôm nay" nhưng KPI "Doanh thu" cộng toàn thời gian, "Công suất bàn" tính cả đơn tương lai, danh sách "Đơn cần tiếp nhận & đang phục vụ" hiện cả đơn `Đã thanh toán`.
-   - Sơ đồ bàn chỉ hiển thị tối đa 1 đơn/bàn; `openNewBookingModal` không reset `#nb-status` và `#nb-guests` khi mở lại; `drawerCheckoutOrder` không cảnh báo món chưa bấm xác nhận trong `stagedAddCart`.
-   - Modal CRUD 11 bảng: cho nhập `so_luong` âm/lẻ ở `CHI_TIET_HOA_DON`; tạo `HOA_DON` bỏ qua validate giờ/sức chứa/trạng thái bàn/lịch sử; sửa `HOA_DON` đổi trạng thái lỗi vẫn bắn thêm toast thành công và đổi `ban_id` không cập nhật trạng thái bàn cũ/mới; Quản lý tự khóa được tài khoản của mình trong modal `TAI_KHOAN`; đăng xuất không reset bộ lọc/từ khóa tìm kiếm; nút `#nav-btn-advanced` không có trạng thái active.
+Sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay. Bước 02 hiển thị theo ngày và giờ đang chọn. Hai trang dùng chung chú giải: xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận hoặc đang phục vụ, xám bảo trì.
 
-[D] Giao diện trang chủ, 3D Script & Tài liệu
-1. `index.html`:
-   - Tồn đọng ~9 lớp CSS loader/cube cũ chồng đè nhau phải ghi đè bằng `!important`; còn nguyên `<script>` chết cho `#cubeObject`/`#cubeViewport`; CSS `.kv-skip` và hàm `skip()` còn nhưng nút HTML đã bị xóa; `.screen` còn `scroll-snap-align:start` dù `html` đã bỏ `scroll-snap-type`.
-   - Mobile `<= 600px` ẩn mất `.links` (không có nút Đăng nhập trên header); link `"Đặt khu vực này ↗"` ở `#hsCard` không truyền khu vực sang `dat-ban.html`; form `#bookform` sau khi đặt dẫn sang `dat-ban.html#mine` không truyền SĐT; `#opsPreview` hiện tối đa 6/10 bàn và lấy đơn mọi ngày dưới tiêu đề hôm nay.
-   - `fastReturn` không gán `bt = true`; `pctWrap` nhấp nháy class `.g` không clear timeout cũ.
-2. `3d-source/scripts/create_restaurant_model.py`:
-   - Hardcode `OUT = Path(r"D:\AnYen-Reservation-Concept")`; dùng `AgX` (yêu cầu Blender 4.0+ dù comment đầu file ghi 3.6+); vòng lặp rỗng thừa; lặp mảng `table_positions`; `sphere()` chưa `transform_apply(scale=True)`.
-3. `README.md` chưa cập nhật theo bản đa trang (vẫn ghi 1 file HTML duy nhất, mô tả loader hố đen cũ, số liệu dashboard cũ `244`/`16 bàn`/`56`, thiếu font mới và danh sách Animation `AnYen_Roar`/`AnYen_Life`).
-4. Kho lưu trữ hiện còn ~153 MB bản snapshot cũ trong `archive/`, file backup `restaurant-cube.blend1` và cấu hình `.idea` kiểu Java JDK 21.
+
+30/11/2026
+
+Mô hình nhà hàng tự xoay khi mở, trừ khi thiết bị bật giảm chuyển động. Chạm để dừng hoặc tiếp tục, kéo để đổi góc nhìn. Chọn tên khu vực dưới mô hình để xem chi tiết. Linh Long bắt đầu ở trạng thái nghỉ và thức giấc khi bấm nút.
+
+Nhân viên mở mục Khách hàng, chọn ưu đãi rồi đổi điểm vào ví hội viên. ANYEN10 cần 50 điểm, LINHLONG50K cần 100 điểm và VIP15 cần 150 điểm. Khách chọn ưu đãi và xem tổng tạm tính khi đặt bàn. Thu ngân ghi nhận hình thức thanh toán sau bữa ăn. Tra cứu bằng số điện thoại hiển thị ngày, giờ và trạng thái; trình duyệt đã lưu phiếu có thể mở chi tiết. Một lượt đổi dùng cho một hóa đơn. Hủy đơn hoặc gỡ ưu đãi trước thanh toán sẽ trả lượt dùng về ví.
+
+
+Khi nâng cấp, mỗi phiếu cũ được cấp mã tra cứu và sao chép tên/SĐT từ hồ sơ hiện có. Mã số cũ của các phiếu này vẫn tra được cùng SĐT. Các đặt chỗ mới lưu thông tin liên hệ ngay khi tạo. Không thể khôi phục tên cũ chưa từng được ghi. Giữ nguyên dữ liệu trình duyệt khi nâng cấp.
+
+1. Chép đầy đủ các thư mục assets, src và music cùng năm trang HTML. Trang chủ đọc hai tệp GLB riêng. Tailwind CSS, model-viewer, GSAP và phông chữ được nạp từ assets. Cách chạy HTTP có trong README.md.
+2. Mở lại đúng địa chỉ và cổng từng dùng. AnyenDB dùng lại khóa localStorage erd_11_thuc_the_nha_hang_v1. Trình phát chung dùng lại kho IndexedDB anyen-music, danh sách nhạc cá nhân và trạng thái phát đã lưu.
+3. Khi dữ liệu khớp dấu hiệu mẫu cũ, lần nạp sẽ sửa số tiền đơn #3 và #5, gắn nhân viên cho đơn #4 và bổ sung hai bước lịch sử thiếu của đơn #5. Tổng sau giảm đúng lần lượt là 1.211.250 và 635.000 đồng. Các bước bổ sung dùng ID mới để tránh đụng nhật ký người dùng. Có thể tải lại trang nhiều lần.
+4. Khi mở lại dữ liệu, trạng thái bàn được đối chiếu với đơn của ngày hiện tại. Danh sách đặt theo giờ vẫn kiểm tra khoảng cách 120 phút và sức chứa.
+5. Không có thay đổi schema SQL hay lệnh SQL bắt buộc để nâng cấp. Nút xuất trong cổng hội viên tạo INSERT theo cú pháp SQL Server cho tài khoản hội viên mới.
+6. Các bản HTML lịch sử và .blend1 đã được nén vào archive/checkpoints.tar.xz. Kiểm tra SHA-256 từng tệp trước và sau khi đóng gói. Lịch sử Git trước thay đổi vẫn còn.
+
+Chi tiết từng phát hiện và phạm vi kiểm thử nằm trong docs/bao-cao-kiem-tra-code.md.

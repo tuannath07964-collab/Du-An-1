@@ -1,0 +1,9 @@
+[data-table-tone="free"] { --table-color:#88f9c0; --table-bg:#88f9c019; }
+[data-table-tone="pending"] { --table-color:#ffc264; --table-bg:#80511666; }
+[data-table-tone="busy"] { --table-color:#ff9b9b; --table-bg:#81343c70; }
+[data-table-tone="maint"] { --table-color:#bdc4be; --table-bg:#52595266; }
+.table-key { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .8rem; font-size:.75rem; }
+.table-key span { display:inline-flex; align-items:center; gap:.35rem; }
+.table-key span::before,.table-point { content:""; display:inline-block; width:.5rem; height:.5rem; flex:none; border-radius:50%; background:var(--table-color); }
+.table[data-table-tone],.table-status { color:var(--table-color); background:var(--table-bg); }
+.table-status { padding:.2rem .65rem; border-radius:1rem; font-size:.8rem; }

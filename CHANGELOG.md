@@ -4,28 +4,95 @@ Tất cả các thay đổi, nâng cấp và bản vá lỗi quan trọng của 
 
 ---
 
+## 2026-12-02
+
+### Added
+- Thêm bộ workflow trợ lý trong `.agent/workflows/`: `audit.md` (kiểm tra tổng thể chuyên sâu theo 6 tiêu chí) và `organize.md` (rá soát cấu trúc thư mục và lập kế hoạch phân tách file).
+
+### Changed
+- Cập nhật `README.md` và `CHANGELOG.md` cho khớp với cấu trúc thư mục hiện tại (`frontend/src/`, `backend/`, `assets/vendor/`, `assets/fonts/`, `tools/`, `tests/`, `docs/`, `.agent/workflows/`) và toàn bộ các thay đổi mới nhất của dự án.
+
+---
+
+## 2026-12-01
+
+### Added
+- Thêm backend Java 21 thử nghiệm dùng bộ nhớ tại `backend/` (`pom.xml`, `run.ps1`, `vn.anyen.Server` trên `127.0.0.1`, mặc định cổng `8081`), cung cấp giao diện thử riêng (`booking.html`, `staff.html`) và các API chọn bàn (`GET /api/tables`), tạo đơn (`POST /api/reservations`), tra phiếu (`GET /api/receipts/{receipt}`), danh sách và xác nhận tại quầy (`GET /api/staff/reservations`, `POST /api/staff/confirm/{receipt}`), không cần SQL.
+- Bổ sung bài kiểm thử tích hợp HTTP cho backend tại `tests/backend-reservations.cjs` (kiểm tra trùng lịch qua nửa đêm, xử lý đặt đồng thời `409`, quyền sở hữu phiếu và xác nhận nhân viên) và kiểm thử đơn vị cho `AnyenDB` tại `tests/check-reservations.cjs`.
+- Bổ sung giao diện sáng giấy gạo – xanh trà trong `frontend/src/css/daylight.css` và bộ chú giải trạng thái bàn dùng chung `frontend/src/css/table-map.css` (xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận/đang phục vụ, xám bảo trì).
+- Đóng gói đầy đủ tài nguyên cục bộ: thư viện `assets/vendor/` (`gsap-3.12.5.min.js`, `model-viewer-4.4.0.min.js`, `tailwind-3.4.17.css` + giấy phép), phông chữ WOFF2 tại `assets/fonts/` (`fonts.css` + giấy phép) và công cụ `tools/build-file-preview.cjs` sinh `assets/models/file-preview.js` để xem 2 mô hình GLB khi mở bằng `file://`.
+
+### Changed
+- Tái cấu trúc mã giao diện: xóa thư mục `src/` cũ ở gốc, tách toàn bộ CSS và JavaScript khỏi 5 trang HTML sang `frontend/src/` (`css/`, `js/data/`, `js/media/`, `js/pages/`, `js/ui/`); dữ liệu trình duyệt tiếp tục dùng các khóa `localStorage` và `IndexedDB` hiện tại.
+- Đồng bộ bảng màu `daylight.css` cho toàn bộ 5 trang HTML; sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay, còn Bước 02 của `dat-ban.html` hiển thị trạng thái theo ngày và giờ đang chọn.
+- Cập nhật ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại: đặt bàn giữ 1 lượt, hủy đơn hoặc gỡ ưu đãi trước thanh toán trả lượt về ví, thanh toán dùng 1 lượt; thu gọn thanh tiến trình thu ngân còn 3 mốc chính trong khi vẫn ghi đầy đủ bước xác nhận vào nhật ký.
+- Chuyển `3d-source/scripts/create_restaurant_model.py` sang đường dẫn tương đối theo vị trí repo (thêm fallback `Filmic` nếu thiếu `AgX`); cập nhật `.gitignore` bỏ qua `__pycache__/`, `*.pyc` và `*.blend[0-9]*`.
+- Di chuyển báo cáo rà soát vào `docs/bao-cao-kiem-tra-code.md` (theo dõi 2 lỗi đang mở trên `AnyenDB`) và nén 13 tệp lịch sử (11 bản HTML cũ, `archive/old-models/guardian-dragon.glb` và `3d-source/blender/restaurant-cube.blend1`) vào `archive/checkpoints.tar.xz`.
+
+---
+
+## 2026-11-30
+
+### Added
+- Bổ sung luồng ví ưu đãi cho hội viên: nhân viên mở mục Khách hàng trong `admin.html` để đổi điểm lấy voucher (`ANYEN10` 50 điểm, `LINHLONG50K` 100 điểm, `VIP15` 150 điểm); khách chọn ưu đãi khả dụng trong ví và xem tổng tạm tính khi đặt bàn.
+- Thu ngân ghi nhận hình thức thanh toán sau bữa ăn; khách tra cứu bằng SĐT hiển thị ngày, giờ và trạng thái, còn trình duyệt đã lưu mã phiếu (`BookingReceipt`) có thể mở chi tiết đơn.
+
+### Changed
+- Điều chỉnh giao diện đặt bàn và sơ đồ hôm nay dùng màu cam cho bàn chờ xác nhận và màu đỏ cho bàn đã xác nhận hoặc đang phục vụ.
+- Mô hình nhà hàng 3D tự xoay khi mở (trừ khi bật giảm chuyển động), chạm để dừng/tiếp tục, kéo để đổi góc nhìn và chọn tên khu vực dưới mô hình để xem chi tiết; Linh Long bắt đầu ở trạng thái nghỉ và thức giấc khi bấm nút.
+
+---
+
+## 2026-11-29
+
+### Added
+- Tra cứu từng phiếu bằng mã riêng và SĐT; sao chép mã tại xác nhận. Lưu tên và SĐT liên hệ theo đơn, kể cả khi hội viên đặt hộ.
+- Điểm tham quan có vùng bấm tối thiểu 64 px, màu chọn, tạm dừng tự xoay khi tương tác và trở về góc ban đầu bằng Esc. Nút đánh thức phát lại hoạt ảnh của rồng theo yêu cầu.
+
+### Fixed
+- Trang chủ tải được rồng và nhà hàng khi mở trực tiếp bằng Edge. Bước thực đơn chia cột tiêu đề và ô tìm món theo chiều rộng khả dụng.
+
+### Changed
+- Hoàn tất lượt nghiệm thu lại trên Chrome, Blender và SQL Server; cập nhật bảng đối chiếu 19 mục trong báo cáo.
+
+---
+
+## 2026-11-28
+
+### Fixed
+- Sửa đường nâng cấp hóa đơn mẫu, lịch sử đơn và nhân viên phụ trách; tính lại trạng thái bàn khi mở dữ liệu đã lưu.
+- Thống nhất cách chọn bàn theo giờ và kiểm tra số lượng món, voucher, tổng hóa đơn. Khi chuyển chi tiết sang hóa đơn khác, tính lại tổng cho cả hai đơn.
+- Sơ đồ nội bộ mở được từng lịch hẹn của một bàn. Khi quản lý xóa hóa đơn, giao diện nêu rõ xử lý lịch sử; hóa đơn còn món được bảo vệ bởi kiểm tra tham chiếu.
+- Bảng điều phối công khai hiển thị số bàn và số bàn thực sự đang phục vụ hôm nay. Bộ chọn tài khoản và xuất SQL chỉ lấy hội viên phù hợp; SQL giữ nguyên Unicode và dấu nháy.
+- Loại bỏ CSS intro/cube cũ, sửa hiển thị hotspot, kết thúc tiếng gầm mở đầu bằng hoạt ảnh nghỉ và bỏ bộ hẹn giờ gầm lặp.
+- Dùng chung một trình phát và một stylesheet trên ba trang khách, giữ visualizer, kéo thả, nhạc cá nhân, tiến độ và âm lượng khi chuyển trang.
+
+### Changed
+- Nạp GLB, JavaScript, phông chữ và CSS từ máy chủ của dự án. Đồng bộ mô hình, ảnh nhà hàng và bản Blender với kết quả xuất từ script.
+- Đóng gói 13 tệp lịch sử có đối chiếu nội dung. Cập nhật cấu hình module Web trong IDE.
+- Cập nhật README, hướng dẫn nhạc, ghi chú nâng cấp và báo cáo nghiệm thu.
+
+---
+
 ## [v1.2.0] - 2026-11-27
-*(Mẫu ghi chú cho lần cập nhật hiện tại của bạn - hãy chỉnh sửa lại cho khớp thực tế)*
 
 ### Added (Thêm mới)
 - Thêm dữ liệu mẫu vào bảng `TAI_KHOAN` (tài khoản khách hàng `giahan.vip@gmail.com` và tài khoản khóa `khoa.thucap@nhahang.vn`).
 - Thêm thông tin hồ sơ khách hàng vào bảng `KHACH_HANG` (Đỗ Gia Hân).
-- **[Điền thêm tính năng/file mới của bạn tại đây]**
 
 ### Changed (Thay đổi / Nâng cấp)
 - Cập nhật giao diện và luồng xử lý tại trang đặt bàn (`dat-ban.html`) và trang quản trị (`admin.html`).
-- **[Điền thêm các phần bạn đã chỉnh sửa tại đây]**
 
 ### Fixed (Sửa lỗi)
 - Khắc phục lỗi hiển thị dữ liệu / định dạng tiếng Việt Unicode (`NVARCHAR`).
-- **[Điền thêm các lỗi bạn đã sửa tại đây]**
 
 ### Database Notes (Lưu ý CSDL)
-- Chạy bổ sung các câu lệnh `INSERT` mới nhất trước khi khởi động hệ thống để đảm bảo đồng bộ dữ liệu đăng nhập.
+- Bản web khởi tạo dữ liệu mẫu từ AnyenDB. Phần xuất INSERT dành cho người sử dụng SQL Server riêng.
 
 ---
 
 ## [v1.1.0] - 2026-11-26
+
 ### Changed
 - Hoàn thiện cấu trúc cơ bản các trang: `index.html`, `login.html`, `dat-ban.html`, `admin.html`, `quan-ly.html`.
 - Tích hợp tài nguyên giao diện (`assets`, `3d-source`, `music`).

@@ -1,334 +1,175 @@
-﻿# 🐉 An Yên — Linh thú dẫn lối bữa lành
+# An Yên — Website đặt bàn nhà hàng
 
-> **Concept website đặt bàn nhà hàng** với trải nghiệm immersive: màn hình loading 3D dragon, mô hình nhà hàng tương tác, và dashboard quản lý nội bộ — tất cả trong một file HTML duy nhất, không cần backend.
-
----
-
-## 📋 Mục lục
-
-1. [Tổng quan](#tổng-quan)
-2. [Cấu trúc dự án](#cấu-trúc-dự-án)
-3. [Màn hình & luồng người dùng](#màn-hình--luồng-người-dùng)
-4. [Kỹ thuật & thư viện](#kỹ-thuật--thư-viện)
-5. [3D Assets](#3d-assets)
-6. [Màu sắc & typography](#màu-sắc--typography)
-7. [Chạy dự án](#chạy-dự-án)
-8. [Lịch sử phiên bản](#lịch-sử-phiên-bản)
+Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trình duyệt (CSDL mô phỏng 11 thực thể qua `localStorage`, trình phát nhạc `IndexedDB`, mô hình 3D `<model-viewer>`) kèm module **backend Java 21 thử nghiệm** dùng bộ nhớ tại cổng `8081`.
 
 ---
 
-## Tổng quan
+## Bố cục mã nguồn
 
-**An Yên** là một concept nhà hàng fine-dining Việt Nam với mascot linh vật là rồng thủ hộ *(Guardian Dragon)*. Website tích hợp:
-
-| Tính năng | Mô tả |
-|-----------|-------|
-| 🐉 **KV Intro Loader** | Màn hình loading canvas 2D: tinh thể bay, vòng enso mực tàu, cổng năng lượng → rồng xuất hiện |
-| 🏠 **Hero Section** | Mascot rồng 3D tương tác (tilt theo con trỏ), nội dung giới thiệu |
-| 🏛️ **Space Section** | Mô hình nhà hàng 3D dạng cutaway (diorama isometric) xem được 360° |
-| 📅 **Booking Section** | Form đặt bàn: chọn ngày, giờ, số khách, số điện thoại |
-| 📊 **Management Dashboard** | Dashboard nội bộ: lịch đặt hôm nay, sơ đồ bàn, danh sách khách |
-
----
-
-## Cấu trúc dự án
-
-```
-AnYen-Reservation/
-│
-├── index.html                        ← Entry point duy nhất (3.2 MB, self-contained)
-│
-├── src/                              ← Source code tách biệt (phát triển tương lai)
-│   ├── css/                          ← Stylesheet
-│   ├── js/                           ← JavaScript modules
-│   └── components/                   ← UI components
-│
-├── assets/                           ← Tài nguyên tĩnh
-│   ├── images/
-│   │   └── restaurant-cube-render.png   ← Render preview mô hình nhà hàng (1200×1200px)
-│   ├── audio/                        ← (dự phòng: âm thanh)
-│   ├── models/
-│   │   ├── guardian-dragon-rigged.glb   ← Rồng đã rig + animation (2.0 MB) ← ĐANG DÙNG
-│   │   └── restaurant-cube.glb          ← Mô hình nhà hàng cutaway (332 KB) ← ĐANG DÙNG
-│   ├── fonts/                        ← (dự phòng: font local)
-│   └── textures/                     ← (dự phòng: texture maps)
-│
-├── 3d-source/                        ← Nguồn file 3D gốc
-│   ├── blender/
-│   │   ├── guardian-dragon-animated.blend   ← File Blender rồng có animation (9.8 MB)
-│   │   ├── restaurant-cube.blend            ← File Blender nhà hàng (175 KB)
-│   │   └── restaurant-cube.blend1           ← Blender auto-backup
-│   └── scripts/
-│       └── create_restaurant_model.py       ← Script tạo mô hình nhà hàng từ Blender Python API
-│
-├── tools/                            ← Công cụ hỗ trợ phát triển
-│
-├── archive/                          ← Lưu trữ các phiên bản cũ
-│   ├── html-versions/                ← Checkpoint HTML theo từng tính năng
-│   │   ├── index.before-dragon.html
-│   │   ├── index.before-blackhole.html
-│   │   ├── index.before-vortex-fix.html
-│   │   ├── index.before-head-fix.html
-│   │   ├── index.before-arrival.html
-│   │   ├── index.before-skin-animation.html
-│   │   ├── index.before-final-motion.html
-│   │   ├── index.before-loader-pacing.html
-│   │   ├── index.before-liquid-current.html
-│   │   └── index.before-liquid-wave.html
-│   └── old-models/
-│       └── guardian-dragon.glb       ← Phiên bản rồng chưa rig (10 MB, lưu trữ)
-│
-├── README.md
-└── .gitignore
+```text
+.
+├── index.html                        # Trang chủ: intro Canvas/GSAP, Linh Long 3D, không gian 3D, đặt nhanh & điều phối hôm nay
+├── dat-ban.html                      # Đặt bàn 3 bước, chọn món trước, ví ưu đãi & tab Lịch hẹn / Điểm thưởng
+├── login.html                        # Đăng nhập, đăng ký hội viên (+50 điểm) & xuất SQL Server INSERT
+├── admin.html                        # Cổng điều hành (Nhân viên & Quản lý): sơ đồ bàn, đơn hàng, thu ngân, CRUD 11 bảng
+├── quan-ly.html                      # Lối vào cũ tự động chuyển hướng sang admin.html
+├── .agent/workflows/                 # Workflow hỗ trợ kiểm tra code (audit.md) & sắp xếp kiến trúc (organize.md)
+├── frontend/src/
+│   ├── css/
+│   │   ├── daylight.css              # Bảng màu sáng giấy gạo – xanh trà dùng chung toàn dự án
+│   │   ├── home.css                  # Kiểu hiển thị trang chủ & màn hình intro loader
+│   │   ├── anyen-portal.css          # Kiểu hiển thị dùng chung cho login, dat-ban và admin
+│   │   ├── anyen-music.css           # Giao diện trình phát nhạc nền dùng chung
+│   │   └── table-map.css             # Chú giải & màu trạng thái bàn (free, pending, busy, maint)
+│   └── js/
+│       ├── data/anyen-db.js          # Bộ máy dữ liệu 11 bảng ERD, phiên đăng nhập, quy tắc giữ bàn & ví ưu đãi
+│       ├── ui/anyen-ui.js            # Navbar dùng chung, toast, hộp thoại xác nhận, icon SVG & ảnh món ăn
+│       ├── ui/booking-receipt.js     # Lưu SĐT gắn theo mã đặt bàn trên trình duyệt khách
+│       ├── media/anyen-models.js     # Nạp mô hình GLB qua HTTP hoặc file-preview.js khi mở bằng file://
+│       ├── media/anyen-music.js      # Trình phát nhạc nền chung, canvas visualizer & lưu nhạc cá nhân vào IndexedDB
+│       └── pages/
+│           ├── home/intro.js         # Canvas 2D KVCore loader (có nút bỏ qua), GSAP & hoạt ảnh Linh Long
+│           ├── home/space.js         # Tương tác mô hình nhà hàng 3D, 5 điểm tham quan & thanh công cụ góc nhìn
+│           ├── home/reservations.js  # Form đặt nhanh & đồng bộ bảng điều phối / sơ đồ khu vực trên index.html
+│           ├── booking.js            # Logic trang dat-ban.html (3 bước đặt bàn, modal bàn bận, ví ưu đãi, tra cứu)
+│           ├── login.js              # Logic trang login.html (đăng nhập, đăng ký, xuất SQL INSERT hội viên mới)
+│           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, CRUD)
+│           └── admin-redirect.js     # Script chuyển hướng cho quan-ly.html
+├── backend/                          # Backend Java 21 thử nghiệm dùng bộ nhớ (tách biệt với AnyenDB)
+│   ├── pom.xml                       # Cấu hình dự án Maven (vn.anyen:reservation-server:0.1.0, Java 21)
+│   ├── run.ps1                       # Script biên dịch & khởi chạy server trên 127.0.0.1 (mặc định cổng 8081)
+│   └── src/main/
+│       ├── java/vn/anyen/
+│       │   ├── Server.java
+│       │   ├── controller/ReservationController.java
+│       │   ├── service/ReservationService.java
+│       │   ├── repository/ReservationRepository.java
+│       │   ├── model/ (DiningTable.java, Reservation.java)
+│       │   └── util/Json.java
+│       └── resources/web/            # Giao diện thử riêng (booking.html, staff.html, app.js, booking.js, staff.js, style.css)
+├── assets/
+│   ├── fonts/                        # fonts.css, 5 họ font WOFF2 đóng gói cục bộ & tệp .LICENSE
+│   ├── images/                       # Ảnh render phối cảnh restaurant-cube-render.png
+│   ├── models/                       # guardian-dragon-rigged.glb, restaurant-cube.glb & file-preview.js
+│   └── vendor/                       # gsap-3.12.5.min.js, model-viewer-4.4.0.min.js, tailwind-3.4.17.css & .LICENSE
+├── music/                            # playlist.json, README.txt, tệp MP3 mẫu & thư mục covers/
+├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
+├── tools/                            # build-file-preview.cjs (đóng gói GLB sang file-preview.js)
+├── tests/                            # check-reservations.cjs & backend-reservations.cjs
+├── docs/                             # bao-cao-kiem-tra-code.md (theo dõi các lỗi đang mở)
+├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
+├── READ_ME_FIRST.md                  # Quy tắc bắt buộc khi tiếp nhận & chỉnh sửa dự án
+├── UPGRADE-NOTES.txt                 # Nhật ký kỹ thuật & hướng dẫn nâng cấp dữ liệu trình duyệt
+└── CHANGELOG.md                      # Lịch sử thay đổi theo ngày/phiên bản
 ```
 
 ---
 
-## Màn hình & luồng người dùng
+## Chạy bản web tĩnh (Frontend)
 
-### 🐉 KV Intro Loader (`#loader`)
-Màn hình loading toàn trang, thuần Canvas 2D — **không dùng WebGL hay Three.js**:
+Từ thư mục chứa `index.html`, chạy máy chủ HTTP nội bộ:
 
-```
-[Tinh thể bay lơ lửng]
-        ↓
-[Vòng enso mực tàu (ink-brush ring) vẽ ra]
-        ↓
-[Cổng năng lượng mở ra → hiệu ứng blackhole / accretion disk]
-        ↓
-[Dragon xuất hiện: rồng nuốt viên ngọc (pearl-feed → pearl-bitten)]
-        ↓
-[Dragon roar → trang chính reveal]
+```sh
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
-**Các giai đoạn loader:**
-| Class state | Hiệu ứng |
-|-------------|----------|
-| `loader.query` | Truy vấn DOM |
-| `loader.pearl-form` | Viên ngọc hình thành |
-| `loader.pearl-near-mouth` | Ngọc tiến về miệng rồng |
-| `loader.pearl-bitten` | Rồng cắn ngọc |
-| `loader.suction` | Hiệu ứng hút blackhole |
-| `loader.hole-collapse` | Blackhole sụp đổ |
-| `loader.dragon-sequence` | Rồng xuất hiện toàn thân |
-| `loader.done` | Loader ẩn, trang hiện ra |
+Mở `http://127.0.0.1:8080/` bằng Chrome hoặc Edge có WebGL 2. Toàn bộ trang, mô hình 3D, nhạc mẫu, phông chữ và thư viện giao diện (`Tailwind 3.4.17`, `GSAP 3.12.5`, `model-viewer 4.4.0`) đều được phục vụ trực tiếp từ thư mục dự án, không phụ thuộc CDN ngoài. Hãy dùng lại đúng địa chỉ và cổng để giữ nguyên dữ liệu `localStorage` và `IndexedDB` của trình duyệt.
 
-**Kỹ thuật canvas:**
-- Quaternion math tự viết (`qmul`, `qslerp`, `qaxis`, `qmat`) để xoay tinh thể 3D trong 2D canvas
-- Tinh thể 5 mặt (elongated bipyramid) với z-sorting và normal shading
-- Blackhole accretion disk bằng CSS conic-gradient + animation
-- Random seeded bằng thuật toán Mulberry32
+| Trang | Chức năng |
+|---|---|
+| `index.html` | Intro có nút bỏ qua (`#skip`), Linh Long 3D, khám phá nhà hàng theo 5 điểm tham quan, đặt nhanh và xem tình hình phục vụ trong ngày |
+| `login.html` | Đăng ký (+50 điểm chào mừng), đăng nhập hội viên, chọn nhanh tài khoản mẫu và xuất câu lệnh SQL Server `INSERT` cho hội viên mới |
+| `dat-ban.html` | Đặt bàn 3 bước (chọn thời gian/số khách, chọn bàn theo khung giờ, chọn món & ưu đãi từ ví); tab `Lịch hẹn & Điểm thưởng` để xem thẻ hội viên, ví ưu đãi và tra cứu/hủy đơn |
+| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, tiếp nhận đơn, drawer gọi món an toàn chống bấm nhầm x2, thu ngân 3 mốc tiến trình, đổi điểm lấy ưu đãi, báo cáo và CRUD 11 bảng |
+| `quan-ly.html` | Lối vào cũ chuyển hướng sang `admin.html` |
 
----
+### Giao diện, ví ưu đãi & sơ đồ bàn
 
-### 🏠 Hero Section (`#home`)
-- **Mascot rồng 3D** dùng `<model-viewer>` với animation `AnYen_Guardian_Idle`
-- **Parallax tilt**: rồng nghiêng theo con trỏ chuột (CSS custom properties `--tilt-x/y`, `--shift-x/y`)
-- **Nội dung:** "Linh long. Mở lối bữa lành." — CTA đặt bàn
-
-**Nav links:**
-- Linh thú · Không gian 3D · Đặt bàn · Quản lý
+- **Bảng màu & chú giải chung:** Giao diện giấy gạo và xanh trà dùng bảng màu trong `frontend/src/css/daylight.css`; nút chính màu xanh ngọc đậm. Sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay, còn Bước 02 ở `dat-ban.html` lọc theo ngày và giờ đang chọn. Cả hai trang dùng chung chú giải trong `frontend/src/css/table-map.css`: xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận hoặc đang phục vụ, xám bảo trì.
+- **Ví hội viên & ưu đãi:** Nhân viên mở mục **Khách hàng** trong `admin.html`, chọn ưu đãi rồi đổi điểm vào ví hội viên (`ANYEN10` cần 50 điểm, `LINHLONG50K` cần 100 điểm, `VIP15` cần 150 điểm). Ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại; mỗi lượt đổi dùng cho một hóa đơn. Đặt bàn giữ một lượt, hủy đơn hoặc gỡ ưu đãi trước thanh toán trả lượt về ví, thanh toán tiêu một lượt.
+- **Thu ngân & tra cứu:** Thu ngân ghi nhận hình thức thanh toán sau bữa ăn; thanh tiến trình trong drawer hiển thị 3 mốc chính (`Chờ xác nhận` → `Đang phục vụ` → `Đã thanh toán`) trong khi nhật ký vẫn ghi đủ bước xác nhận giữ bàn. Khách tra cứu bằng số điện thoại hiển thị ngày, giờ và trạng thái; trình duyệt đã lưu phiếu qua `BookingReceipt` có thể mở chi tiết.
+- **Tương tác mô hình 3D:** Mô hình nhà hàng tự xoay khi mở (trừ khi thiết bị bật giảm chuyển động); chạm để dừng/tiếp tục, kéo để xoay góc nhìn, chọn tên khu vực dưới mô hình để xem chi tiết và chuyển sang `dat-ban.html?zone=...`. Nhấn `Esc` để đóng thẻ điểm tham quan và đưa camera về góc ban đầu. Linh Long bắt đầu ở trạng thái nghỉ (`AnYen_Life`) và nút **Đánh thức Linh Long** phát lại hoạt ảnh gầm (`AnYen_Roar`).
 
 ---
 
-### 🏛️ Space Section (`#space`) — `02 / KHÔNG GIAN & VẬN HÀNH`
-- **Mô hình nhà hàng 3D** (`restaurant-cube.glb`) dạng cutaway isometric
-- Nhà hàng được xây từ Blender Python API: 4 bàn tròn, ghế, đèn pendant, khu vực bar, cây cảnh
-- Người dùng xoay/xem 360° qua `<model-viewer>`
-- Luồng hiển thị: *Khách chọn ngày giờ → nhân viên xem trạng thái bàn → quản lý theo dõi hóa đơn*
+## Chạy thử backend đặt bàn (Java 21)
 
----
+Cần **JDK 21**. Từ thư mục gốc chạy:
 
-### 📅 Booking Section (`#booking`) — `03 / BẮT ĐẦU CUỘC HẸN`
-Form đặt bàn với các trường:
-
-| Trường | Loại | Giá trị |
-|--------|------|---------|
-| Chọn ngày | `date` input | — |
-| Giờ đến | `select` | 18:00 / 18:30 / 19:00 / 19:30 / 20:00 |
-| Số khách | `select` | 2 – 6 khách |
-| Số điện thoại | `tel` input | — |
-
----
-
-### 📊 Management Dashboard (`#management`) — `DÀNH CHO ĐỘI NGŨ AN YÊN`
-Dashboard nội bộ mô phỏng:
-
-| Widget | Dữ liệu |
-|--------|---------|
-| Lượt đặt hôm nay | 244 |
-| Chờ xác nhận | hiển thị số lượng |
-| Bàn đang phục vụ | 08 / 16 |
-| Công suất | 50% |
-| Khách dự kiến | 56 (trong 3 khung giờ) |
-| Danh sách khách | Minh Anh · Gia Hân · Quốc Bảo + trạng thái |
-| Sơ đồ bàn | Tầng trệt · 16 bàn (Trống / Đang dùng / Đã đặt) |
-
----
-
-## Kỹ thuật & thư viện
-
-### Thư viện ngoài
-| Thư viện | Phiên bản | Dùng cho |
-|----------|-----------|----------|
-| [GSAP](https://gsap.com/) | 3.12.5 | Animation timeline, easing |
-| [Google Model Viewer](https://modelviewer.dev/) | 4.4.0 | Render GLB 3D trong trình duyệt |
-| Google Fonts | — | Permanent Marker, Ma Shan Zheng |
-
-### Kỹ thuật tự viết (không framework)
-| Module | Mô tả |
-|--------|-------|
-| **KVCore** | Canvas 2D engine: tinh thể 3D, quaternion rotation, z-sort, pixel painting |
-| **Mulberry32 RNG** | Seeded random number generator |
-| **Quaternion math** | `qmul`, `qslerp`, `qaxis`, `qmat`, `qfromto` — xoay 3D thuần JS |
-| **Scroll snap** | CSS `scroll-snap-type: y proximity` — điều hướng section mượt |
-| **Parallax tilt** | `pointermove` → CSS vars → 3D transform trên mascot |
-| **playRoar** | Web Audio API synthesize tiếng rồng gầm (oscillator-based) |
-| **heroReveal** | GSAP timeline reveal toàn bộ hero sau loader |
-
-### Rendering pipeline
-```
-index.html load
-    └── KVCore (Canvas 2D) chạy intro animation
-        └── dragonMascot (<model-viewer>) preload GLB base64
-            └── loader.done → heroReveal() → trang chính
-                └── restaurantModel (<model-viewer>) lazy load
+```powershell
+powershell -ExecutionPolicy Bypass -File backend/run.ps1
 ```
 
-> **Lưu ý:** Cả hai GLB (rồng + nhà hàng) được **nhúng thẳng vào HTML dưới dạng base64** → không cần server, chỉ cần mở file. Đây là lý do file `index.html` nặng ~3.2 MB.
+Script biên dịch mã nguồn trong `backend/src/main/java/` vào `%TEMP%\AnYen-backend-<Port>\classes` và khởi chạy máy chủ chỉ lắng nghe trên loopback (`127.0.0.1`, mặc định cổng `8081`, có thể đổi bằng `-Port <cổng>`):
+
+- Trang khách (bản thử backend): `http://127.0.0.1:8081/` hoặc `http://127.0.0.1:8081/dat-ban.html`
+- Trang quầy nhân viên (bản thử backend): `http://127.0.0.1:8081/admin.html`
+- Mã truy cập quầy nhân viên: tự sinh vào `%TEMP%\AnYen-backend-8081\staff-key.txt` hoặc truyền trước qua biến môi trường `ANYEN_STAFF_KEY`.
+
+Đây là giao diện thử riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Hai trình duyệt trên cùng máy dùng chung dữ liệu qua API. Danh sách bàn gồm 10 bàn mẫu (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`); đơn chỉ nằm trong RAM và bị xóa khi khởi động lại. Phiếu trên trình duyệt khách dùng mã UUID ngẫu nhiên để truy cập API. Phiên thử này chưa kết nối thực đơn, ví ưu đãi, thanh toán hoặc dữ liệu `AnyenDB` của bản HTML tĩnh.
+
+| API | Mục đích |
+|---|---|
+| `GET /api/tables?date=YYYY-MM-DD&time=HH:mm` | Danh sách bàn và trạng thái (`free`, `pending`, `confirmed`) trong khung giờ |
+| `POST /api/reservations` | Tạo đơn; gửi form URL-encoded gồm `date`, `time`, `table`, `guests`, `name`, `phone` |
+| `GET /api/receipts/{receipt}` | Xem đúng đơn bằng mã UUID phiếu |
+| `GET /api/staff/reservations` | Danh sách đơn tại quầy |
+| `POST /api/staff/confirm/{receipt}` | Xác nhận đơn giữ chỗ |
+
+API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; các API `/api/staff/*` cần header `X-Staff-Key`. Hai đơn trùng bàn trong khoảng 120 phút (kể cả qua nửa đêm) nhận mã `409` cho yêu cầu đến sau; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp.
 
 ---
 
-## 3D Assets
+## Dữ liệu và quy tắc đặt bàn (AnyenDB)
 
-### Guardian Dragon (`guardian-dragon-rigged.glb`)
-- **Tool:** Blender (file: `guardian-dragon-animated.blend`)
-- **Animation:** `AnYen_Guardian_Idle` — rồng thở/đứng im
-- **Dùng trong:** Hero section mascot
-- Phiên bản cũ (chưa rig): `archive/old-models/guardian-dragon.glb`
+- `frontend/src/js/data/anyen-db.js` quản lý 11 bảng mô phỏng (`VAI_TRO`, `TAI_KHOAN`, `NHAN_VIEN`, `KHACH_HANG`, `KHU_VUC`, `BAN`, `DANH_MUC`, `MON_AN`, `HOA_DON`, `CHI_TIET_HOA_DON`, `LICH_SU_HOA_DON`) trong `localStorage` dưới khóa `erd_11_thuc_the_nha_hang_v1`.
+- Mỗi lượt đặt giữ một bàn trong `DINING_MINUTES = 120` phút. Khi khách chưa chọn bàn, hệ thống tìm bàn đủ chỗ nhỏ nhất còn trống trong khung giờ đã chọn.
+- Hóa đơn đi theo luồng `Chờ xác nhận` → `Đã xác nhận` → `Đang phục vụ` → `Đã thanh toán` (hoặc `Đã hủy` từ các trạng thái chưa chốt). Đơn đã hủy hoặc đã thanh toán giải phóng khung giờ.
+- Đây là bản concept chạy trên trình duyệt: tài khoản demo và mật khẩu nằm trong dữ liệu cục bộ, phân quyền giao diện chỉ phục vụ trình diễn. Khi triển khai thực tế cần xác thực, phân quyền và lưu trữ phía máy chủ. Các vấn đề còn mở của `AnyenDB` (trùng bàn qua nửa đêm và tái sử dụng ID 6 khi xóa tài khoản mẫu) được ghi nhận trong `docs/bao-cao-kiem-tra-code.md`.
 
-### Restaurant Cube (`restaurant-cube.glb`)
-- **Tool:** Blender Python API (`create_restaurant_model.py`)
-- **Loại:** Cutaway isometric diorama — nhà hàng mặt cắt lớp
-- **Camera:** Orthographic isometric, góc nhìn `(9.2, -11.5, 9.4)`
-- **Ánh sáng:** 3 đèn Area (Key warm softbox / Fill mint rim / Back amber)
-- **Nội thất:** 4 bàn tròn, ghế 2 phía, đèn pendant, quầy bar, khu vực cây, cửa vào
+---
 
-**Materials palette Blender:**
-| Tên | Màu | Metallic | Roughness |
-|-----|-----|----------|-----------|
-| Charcoal \| lacquer | `#0B0F0C` | 0.18 | 0.28 |
-| Deep green \| walls | `#1E3026` | 0.05 | 0.70 |
-| Mint \| edge light | `#2EF29E` | 0.12 | 0.30 |
-| Warm ivory \| stone | `#E8C98F` | 0.00 | 0.48 |
-| Amber \| wood | `#8C4A1E` | 0.00 | 0.62 |
-| Oxblood \| accent | `#610B09` | 0.05 | 0.42 |
-| Brushed bronze | `#523820` | 0.72 | 0.28 |
+## Kiểm thử
 
-**Script tạo model** (`create_restaurant_model.py`):
-```bash
-# Chạy từ Blender Scripting workspace
-# Output: restaurant-cube.blend + restaurant-cube.glb + restaurant-cube-render.png
+Chạy kiểm thử logic nghiệp vụ `AnyenDB` (Node.js):
+
+```sh
+node --test tests/check-reservations.cjs
+```
+
+Chạy đầy đủ cả kiểm thử tích hợp HTTP cho backend Java 21 và kiểm thử frontend (cần JDK 21 hoặc đặt `JAVA_HOME` trỏ tới JDK 21):
+
+```sh
+node --test tests/backend-reservations.cjs tests/check-reservations.cjs
 ```
 
 ---
 
-## Màu sắc & typography
+## Âm thanh và mô hình 3D
 
-### CSS Design Tokens
-```css
-:root {
-  --bg:     #171717;   /* Nền tối chính */
-  --panel:  #222722;   /* Panel / card */
-  --mint:   #88f9c0;   /* Mint xanh — accent chính */
-  --cream:  #f4d9a0;   /* Kem vàng — text phụ */
-  --orange: #c8792c;   /* Cam đất — highlight */
-  --paper:  #f4efe5;   /* Trắng ngà — text chính */
-  --muted:  #a9afa7;   /* Xám mờ — text phụ */
-  --line:   #ffffff20; /* Viền mờ */
-}
+- **Trình phát nhạc:** Ba trang dành cho khách (`index.html`, `dat-ban.html`, `login.html`) dùng chung `frontend/src/js/media/anyen-music.js` và `frontend/src/css/anyen-music.css`. Nhạc đi kèm khai báo tại `music/playlist.json`; nhạc người dùng tự thêm lưu trong IndexedDB `anyen-music`. Xem `music/README.txt` để thêm bài và ảnh bìa trong `music/covers/`.
+- **Mô hình 3D:** Hai tệp GLB nằm trong `assets/models/` (`guardian-dragon-rigged.glb` dùng clip `AnYen_Roar` và `AnYen_Life`; `restaurant-cube.glb` cho không gian nhà hàng). Có thể mở trực tiếp `index.html` bằng `file://` trong Edge nhờ `assets/models/file-preview.js`. Sau khi thay đổi tệp GLB, chạy lệnh sau để đồng bộ bản xem từ ổ đĩa (bản chạy qua HTTP vẫn tải trực tiếp tệp `.glb`):
+
+```sh
+node tools/build-file-preview.cjs
 ```
 
-### Fonts
-| Font | Nguồn | Dùng cho |
-|------|-------|----------|
-| Inter / Segoe UI | System | Body text |
-| Georgia | System | Brand name, em italic |
-| Permanent Marker | Google Fonts | Accent display |
-| Ma Shan Zheng | Google Fonts | Chữ Hán/thư pháp |
+Để dựng lại mô hình nhà hàng từ Blender (`3.6+` / `4.x`), chạy từ thư mục gốc dự án:
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python 3d-source/scripts/create_restaurant_model.py
+```
+
+Script ghi tệp Blender vào `3d-source/blender/restaurant-cube.blend`, xuất GLB vào `assets/models/restaurant-cube.glb` và ảnh PNG vào `assets/images/restaurant-cube-render.png`.
 
 ---
 
-## Chạy dự án
+## Thư viện, bản lưu và tài liệu liên quan
 
-Vì toàn bộ assets (GLB, fonts) đã được **embed dưới dạng base64** trong HTML:
-
-```bash
-# Cách 1: Mở trực tiếp
-# Double-click vào index.html trong trình duyệt
-
-# Cách 2: Local server (khuyến nghị để tránh CORS)
-python -m http.server 8080
-# Mở: http://localhost:8080
-
-# Cách 3: VS Code Live Server
-# Cài extension "Live Server" → Click "Go Live"
-```
-
-> **Trình duyệt được hỗ trợ:** Chrome 90+, Edge 90+, Firefox 85+, Safari 15+  
-> (Cần hỗ trợ `<model-viewer>`, CSS `scroll-snap`, Canvas 2D API)
-
----
-
-## Lịch sử phiên bản
-
-Các checkpoint được lưu tại `archive/html-versions/`:
-
-| File | Mô tả |
-|------|-------|
-| `index.before-dragon.html` | Trước khi thêm rồng 3D |
-| `index.before-blackhole.html` | Trước hiệu ứng blackhole loader |
-| `index.before-vortex-fix.html` | Trước khi fix vortex animation |
-| `index.before-head-fix.html` | Trước khi fix đầu rồng |
-| `index.before-arrival.html` | Trước animation rồng xuất hiện |
-| `index.before-skin-animation.html` | Trước animation skin/vảy rồng |
-| `index.before-final-motion.html` | Trước motion cuối cùng |
-| `index.before-loader-pacing.html` | Trước điều chỉnh tốc độ loader |
-| `index.before-liquid-current.html` | Trước hiệu ứng dòng chảy |
-| `index.before-liquid-wave.html` | Trước hiệu ứng sóng lỏng |
-
-**Phiên bản hiện tại:** `index.html` (cập nhật 25/11/2026). Bản `index.v15-before-v19-upgrade.html` trong `archive/html-versions/` là checkpoint trước khi nâng lên v19.
-
----
-
-## Quy tắc nghiệp vụ & lưu ý bảo mật (cập nhật 26/11/2026)
-
-Logic nằm trong `src/js/anyen-db.js` (đối tượng `AnyenDB`).
-
-**Đặt bàn (`createReservation`)**
-- Kiểm tra trước khi ghi dữ liệu: ngày/giờ hợp lệ (từ chối `30/02`, `25:99`), số khách là số nguyên ≥ 1, SĐT Việt Nam hợp lệ (khách vãng lai bắt buộc có SĐT).
-- Khách hàng / khách vãng lai không đặt được ngày đã qua hoặc giờ đã qua trong hôm nay. Nhân viên được ghi nhận đơn quá khứ.
-- Số khách vượt sức chứa bàn lớn nhất (hiện 10) bị từ chối; không còn tình trạng xếp 500 khách vào bàn 4 chỗ.
-- **Chống trùng bàn theo khung giờ:** mỗi lượt giữ bàn `DINING_MINUTES = 120` phút. Hai đơn còn hiệu lực (Chờ xác nhận / Đã xác nhận / Đang phục vụ) cùng bàn, cùng ngày, cách nhau dưới 120 phút bị coi là trùng. Đơn đã hủy hoặc đã thanh toán thì nhả bàn.
-- Nếu không chọn bàn, hệ thống tự chọn bàn nhỏ nhất còn trống và đủ chỗ. Nếu chọn bàn cụ thể mà bàn thiếu chỗ hoặc đã bị giữ, hệ thống báo lỗi rõ ràng thay vì tự đổi bàn.
-- Khách chỉ được tạo đơn ở trạng thái `Chờ xác nhận`; nhân viên có thể tạo `Đã xác nhận` hoặc `Đang phục vụ`.
-- Đơn bị từ chối không còn để lại bản ghi khách hàng rác.
-
-**Luồng trạng thái hóa đơn (`transitionInvoiceStatus`)**
-
-```
-Chờ xác nhận → Đã xác nhận → Đang phục vụ → Đã thanh toán
-      ↓              ↓              ↓
-              Đã hủy (từ bất kỳ bước chưa chốt)
-```
-Không nhảy cóc, không lùi trạng thái, không mở lại đơn `Đã thanh toán` / `Đã hủy`.
-
-**Đăng ký:** email đúng định dạng, mật khẩu tối thiểu 4 ký tự, SĐT hợp lệ nếu có nhập.
-
-**Phân quyền đọc dữ liệu (`getVisibleRowsForTable`):** bảng `TAI_KHOAN` (chứa mật khẩu) chỉ quản lý được đọc. Khách vãng lai chỉ xem thực đơn, khu vực, bàn; khách hàng chỉ thấy hóa đơn và hồ sơ của chính mình.
-
-> ⚠️ **Đây là bản concept chạy hoàn toàn trên trình duyệt.** Mật khẩu được lưu **dạng thô** trong `localStorage` (cột tên `mat_khau_ma_hoa` nhưng chưa băm), và các nút "Vào ngay" ở trang đăng nhập dùng đúng chuỗi này để đăng nhập nhanh. Mọi quy tắc phân quyền ở trên chỉ ngăn thao tác sai trên giao diện, không thay thế bảo mật thật. Khi làm bản chính thức cần backend + băm mật khẩu (bcrypt/argon2) + kiểm tra quyền phía server, đồng thời bỏ tính năng đăng nhập nhanh.
-
----
-
-*An Yên — Nơi linh thú dẫn lối bữa lành.*
+- `assets/vendor/` chứa `model-viewer-4.4.0.min.js`, `gsap-3.12.5.min.js` và `tailwind-3.4.17.css` đã biên dịch. Khi thêm lớp tiện ích Tailwind mới vào portal, biên dịch lại từ thư mục gốc bằng:
+  ```sh
+  npx tailwindcss@3.4.17 --content "./*.html,./frontend/src/js/**/*.js" --minify -o assets/vendor/tailwind-3.4.17.css
+  ```
+- `assets/fonts/` chứa 5 họ chữ WOFF2 (`Bangers`, `Ma Shan Zheng`, `Permanent Marker`, `Playfair Display`, `Source Sans 3`) kèm `fonts.css` và giấy phép của từng họ chữ.
+- `archive/checkpoints.tar.xz` lưu nén 13 tệp lịch sử (11 bản HTML cũ, mô hình rồng chưa rig `archive/old-models/guardian-dragon.glb` và bản sao lưu `3d-source/blender/restaurant-cube.blend1`). Dùng `tar -tf archive/checkpoints.tar.xz` để liệt kê; giải nén vào thư mục trống khi cần khôi phục.
+- Tài liệu và quy trình khác: quy tắc làm việc tại `READ_ME_FIRST.md`, lịch sử thay đổi tại `CHANGELOG.md`, ghi chú nâng cấp tại `UPGRADE-NOTES.txt`, báo cáo lỗi đang mở tại `docs/bao-cao-kiem-tra-code.md`, và các workflow rà soát tại `.agent/workflows/`.

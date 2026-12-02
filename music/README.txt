@@ -1,5 +1,7 @@
 AN YEN - MUSIC LIBRARY
 
+The home, booking and member login pages use the same player. Uploaded tracks are local to the browser and survive navigation and reloads.
+
 1. Copy your licensed MP3 files into this folder (music/).
 2. Optional: put cover images in music/covers/.
 3. Open playlist.json and add one object per song, following this example:
@@ -16,7 +18,7 @@ AN YEN - MUSIC LIBRARY
   ]
 }
 
-Supported categories used by the player: ambient, piano, jazz.
+The category field is optional metadata. Both players show a single playlist.
 The src and cover paths are relative to the website root (the folder containing index.html).
 Use forward slashes in paths. Filenames should avoid special characters where possible.
 
