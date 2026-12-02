@@ -222,86 +222,7 @@
   // =========================================================================
   // FORMATTERS & UTILITIES
   // =========================================================================
-  function pad2(n) {
-    return String(n).padStart(2, '0');
-  }
-
-  function formatDate(d) {
-    const dt = d instanceof Date ? d : new Date(d);
-    if (isNaN(dt.getTime())) return '';
-    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
-  }
-
-  function formatDatetime(d) {
-    const dt = d instanceof Date ? d : new Date(d);
-    if (isNaN(dt.getTime())) return '';
-    return `${formatDate(dt)} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}:${pad2(dt.getSeconds())}`;
-  }
-
-  function normalizeTime(val) {
-    if (!val) return '';
-    const str = String(val).trim();
-    return str.length === 5 ? `${str}:00` : str;
-  }
-
-  // ---- Kiểm tra dữ liệu đầu vào ----
-  function isValidDateStr(str) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
-    if (!m) return false;
-    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-    const dt = new Date(Date.UTC(y, mo - 1, d));
-    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-  }
-
-  function isValidTimeStr(str) {
-    return /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(String(str || ''));
-  }
-
-  function timeToMinutes(str) {
-    const m = /^(\d{2}):(\d{2})/.exec(String(str || ''));
-    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
-  }
-
-  // Số điện thoại VN: 0xxxxxxxxx (10 số) hoặc +84/84xxxxxxxxx; cho phép khoảng trắng, dấu chấm, gạch ngang.
-  function normalizePhone(str) {
-    let clean = String(str || '').replace(/[\s.\-()]/g, '');
-    if (clean.startsWith('+84')) clean = '0' + clean.slice(3);
-    else if (clean.startsWith('84') && clean.length === 11) clean = '0' + clean.slice(2);
-    return clean;
-  }
-
-  function isValidPhone(str) {
-    const clean = String(str || '').replace(/[\s.\-()]/g, '');
-    return /^(\+?84|0)\d{9}$/.test(clean);
-  }
-
-  function isValidEmail(str) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(str || ''));
-  }
-
-  function formatCurrency(val) {
-    if (val === null || val === undefined || val === '') return '0 đ';
-    const num = Number(val) || 0;
-    return num.toLocaleString('vi-VN') + ' đ';
-  }
-
-  function normalizeRoleName(tenVaiTro) {
-    return String(tenVaiTro || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^A-Za-z0-9]+/g, '_')
-      .toUpperCase()
-      .replace(/^_|_$/g, '');
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const { formatDate, formatDatetime, normalizeTime, isValidDateStr, isValidTimeStr, timeToMinutes, normalizePhone, isValidPhone, isValidEmail, formatCurrency, normalizeRoleName, escapeHtml } = global.AnyenFormatters;
 
   // =========================================================================
   // RICH SEED DATA (11 TABLES)
@@ -326,7 +247,7 @@
         { id: 4, vai_tro_id: 2, email: 'letan@nhahang.vn', mat_khau_ma_hoa: '$2a$10$hash_staff_04', dang_hoat_dong: true, lan_dang_nhap_cuoi: earlierToday, ngay_tao: yesterday, ngay_cap_nhat: now },
         { id: 5, vai_tro_id: 3, email: 'giahan.vip@gmail.com', mat_khau_ma_hoa: '$2a$10$hash_cust_05', dang_hoat_dong: true, lan_dang_nhap_cuoi: yesterday, ngay_tao: yesterday, ngay_cap_nhat: now },
         { id: 6, vai_tro_id: 2, email: 'khoa.thucap@nhahang.vn', mat_khau_ma_hoa: '$2a$10$hash_locked_06', dang_hoat_dong: false, lan_dang_nhap_cuoi: yesterday, ngay_tao: yesterday, ngay_cap_nhat: now }
-      ],
+      ].map(account => ({ ...account, is_seed: true })),
       NHAN_VIEN: [
         { id: 1, tai_khoan_id: 1, ho_ten: 'Nguyễn Minh Quân', so_dien_thoai: '0901111222', chuc_vu: 'Quản lý sảnh An Yên', ngay_vao_lam: '2025-01-10', ngay_tao: yesterday, ngay_cap_nhat: now },
         { id: 2, tai_khoan_id: 2, ho_ten: 'Trần Thu Hà', so_dien_thoai: '0903333444', chuc_vu: 'Thu ngân & Điều phối', ngay_vao_lam: '2025-05-01', ngay_tao: yesterday, ngay_cap_nhat: now },
@@ -632,6 +553,19 @@
         changed = true;
       }
     }
+    for (const account of db.TAI_KHOAN) {
+      if (typeof account.is_seed === 'boolean') continue;
+      const original = seed.TAI_KHOAN.find(row => row.id === Number(account.id));
+      const seedRole = original && db.VAI_TRO.find(role => Number(role.id) === original.vai_tro_id);
+      // Original demo roles and accounts were created together. Email and the
+      // original demo credential also identify older snapshots missing dates.
+      const sameCreation = seedRole?.ngay_tao && account.ngay_tao === seedRole.ngay_tao;
+      const sameEmail = original && original.email === String(account.email).trim().toLowerCase();
+      const sameCredential = original && account.mat_khau_ma_hoa === original.mat_khau_ma_hoa;
+      account.is_seed = Boolean(original && ((sameCreation && (sameEmail || sameCredential))
+        || (sameEmail && sameCredential)));
+      changed = true;
+    }
     const totalsChanged = repairLegacySeedTotals(seed);
     const historyChanged = repairLegacySeedHistory(seed);
     for (const table of db.BAN) {
@@ -703,7 +637,7 @@
     if (code === 'ADMIN' || code === 'QUAN_LY' || code === 'QUAN_TRI') return 'ADMIN';
     if (code === 'NHAN_VIEN' || code === 'LE_TAN' || code === 'THU_NGAN') return 'STAFF';
     if (code === 'KHACH_HANG') return 'CUSTOMER';
-    return 'STAFF';
+    return 'GUEST';
   }
 
   function getSessionContext() {
@@ -811,6 +745,7 @@
 
     store.TAI_KHOAN.push({
       id: newAccId,
+      is_seed: false,
       vai_tro_id: vaiTroId,
       email: email,
       mat_khau_ma_hoa: password,
@@ -925,6 +860,11 @@
   // =========================================================================
   // VOUCHER & TOTALS ENGINE
   // =========================================================================
+  function isOpenInvoice(id) {
+    const invoice = getDB().HOA_DON.find(row => Number(row.id) === Number(id));
+    return Boolean(invoice && ACTIVE_INVOICE_STATUSES.includes(invoice.trang_thai));
+  }
+
   function staffSession() {
     return ['ADMIN', 'STAFF'].includes(getSessionContext().roleGroup);
   }
@@ -1110,7 +1050,7 @@
       }
     }
 
-    if (oldStatus === newStatus && !(extra && extra.phuong_thuc)) {
+    if (oldStatus === newStatus && (!ACTIVE_INVOICE_STATUSES.includes(oldStatus) || !(extra && extra.phuong_thuc))) {
       return { ok: true, hoaDon: oldRow };
     }
 
@@ -1192,6 +1132,11 @@
   }
 
   function addOrUpdateOrderItem(hoaDonId, monAnId, deltaQty, setExactQty) {
+    if (!staffSession()) return { ok: false, error: 'Chỉ nhân viên được chỉnh sửa món trên đơn.' };
+    return updateOrderItem(hoaDonId, monAnId, deltaQty, setExactQty);
+  }
+
+  function updateOrderItem(hoaDonId, monAnId, deltaQty, setExactQty) {
     const store = getDB();
     const hd = (store.HOA_DON || []).find(function (h) { return Number(h.id) === Number(hoaDonId); });
     if (!hd) return { ok: false, error: 'Không tìm thấy đơn đặt bàn.' };
@@ -1251,7 +1196,6 @@
     }
 
     const updatedHd = recalculateHoaDonTotals(hoaDonId, now);
-    saveDB();
     return { ok: true, hoaDon: updatedHd };
   }
 
@@ -1268,13 +1212,17 @@
     });
   }
 
-  // Trả về đơn đang giữ bàn trùng khung giờ (hoặc null nếu bàn còn trống vào giờ đó).
+  // ISO date-only strings use UTC midnight, independent of the device's time zone.
+  function bookingMinute(date, time) {
+    return Date.parse(date + 'T00:00:00Z') / 60000 + timeToMinutes(time);
+  }
+
   function activeTableInvoice(banId, date, time, excludeId) {
-    const start = time == null ? null : timeToMinutes(time);
+    const start = time == null ? null : bookingMinute(date, time);
     const candidates = getDB().HOA_DON.filter(h =>
-      Number(h.ban_id) === Number(banId) && h.ngay_dat === date &&
+      Number(h.ban_id) === Number(banId) &&
       (!excludeId || Number(h.id) !== Number(excludeId)) &&
-      (start === null || Math.abs(timeToMinutes(h.gio_den) - start) < DINING_MINUTES));
+      (start === null ? h.ngay_dat === date : Math.abs(bookingMinute(h.ngay_dat, h.gio_den) - start) < DINING_MINUTES));
     for (const status of ['Đang phục vụ', 'Đã xác nhận', 'Chờ xác nhận']) {
       const invoice = candidates.find(h => h.trang_thai === status);
       if (invoice) return invoice;
@@ -1602,7 +1550,7 @@
     if (!Number.isInteger(count) || count < 1) {
       return { ok: false, error: 'Số lượng món phải là số nguyên từ 1 trở lên.' };
     }
-    return addOrUpdateOrderItem(hoaDonId, monAnId, count);
+    return updateOrderItem(hoaDonId, monAnId, count);
   }
 
   // =========================================================================
@@ -1649,6 +1597,9 @@
       return { ok: false, error: 'Không tìm thấy bản ghi cần xóa.' };
     }
 
+    if (tableName === 'CHI_TIET_HOA_DON' && !isOpenInvoice(target.hoa_don_id)) {
+      return { ok: false, error: 'Chỉ được xóa món trên hóa đơn đang mở.' };
+    }
     store[tableName] = rows.filter(function (r) { return Number(r.id) !== Number(recordId); });
 
     if (tableName === 'CHI_TIET_HOA_DON') {
@@ -1667,7 +1618,7 @@
   // LOOKUP HELPERS FOR UI
   // =========================================================================
   function isSeedAccount(taiKhoanId) {
-    return SEED_ACCOUNT_IDS.indexOf(Number(taiKhoanId)) !== -1;
+    return getDB().TAI_KHOAN.find(account => Number(account.id) === Number(taiKhoanId))?.is_seed === true;
   }
 
   function getActorDisplayName(taiKhoanId) {
@@ -1737,6 +1688,7 @@
     appendLichSuHoaDon: appendLichSuHoaDon,
     syncTableStatusFromInvoices: syncTableStatusFromInvoices,
     transitionInvoiceStatus: transitionInvoiceStatus,
+    isOpenInvoice,
     addOrUpdateOrderItem: addOrUpdateOrderItem,
     pickAvailableTable: pickAvailableTable,
     isTableFree: isTableFree,

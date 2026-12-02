@@ -6,6 +6,13 @@ Tất cả các thay đổi, nâng cấp và bản vá lỗi quan trọng của 
 
 ## 2026-12-02
 
+- [Fixed] Giới hạn quyền chỉnh món, quyền của vai trò lạ và thao tác trên hóa đơn đã chốt.
+- [Changed] Tách nhóm hàm định dạng và dashboard thành hai script tĩnh.
+
+### Fixed
+- Sơ đồ bàn và luồng tạo/sửa đơn tính đủ 120 phút giữ bàn qua nửa đêm, kể cả khi sang năm mới.
+- Trang hội viên nhận diện tài khoản mẫu theo nguồn gốc bản ghi. Hội viên dùng lại ID cũ vẫn xuất hiện trong danh sách đã đăng ký và nội dung sao chép SQL.
+
 ### Added
 - Thêm bộ workflow trợ lý trong `.agent/workflows/`: `audit.md` (kiểm tra tổng thể chuyên sâu theo 6 tiêu chí) và `organize.md` (rá soát cấu trúc thư mục và lập kế hoạch phân tách file).
 

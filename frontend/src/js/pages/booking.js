@@ -59,15 +59,7 @@
     }
 
     function handleGuestsChange() {
-      const slot = getSelectedSlot();
-      const tables = AnyenDB.getVisibleRowsForTable('BAN');
-      const current = tables.find(function (b) { return Number(b.id) === Number(selectedBanId); });
-      if (!current || current.trang_thai === 'Bảo trì' || Number(current.suc_chua) < slot.guests || !AnyenDB.isTableFree(current.id, slot.ngayDat, slot.gioDen)) {
-        const auto = AnyenDB.pickAvailableTable(slot.guests, null, slot.ngayDat, slot.gioDen);
-        selectedBanId = auto ? Number(auto.id) : null;
-      }
-      renderZoneTables();
-      updateSummary();
+      handleDateTimeChange();
     }
 
     function findActiveInvoiceForTable(banId, ngayDat, gioDen) {

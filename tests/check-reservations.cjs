@@ -6,7 +6,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
-const source = fs.readFileSync(path.join(__dirname, '../frontend/src/js/data/anyen-db.js'), 'utf8');
+const source = ['frontend/src/js/core/formatters.js', 'frontend/src/js/data/anyen-db.js']
+  .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
 
 function openDatabase(storage = new Map()) {
   const browserStorage = {
@@ -121,6 +122,99 @@ test('member exchanges, ownership, reservations, cancellation and checkout', () 
     const result = api.transitionInvoiceStatus(next.hoaDon.id,status,{phuong_thuc:'Tiền mặt'});
     assert.ok(result.ok,result.error);
   }
-  assert.equal(openDatabase(storage).availableVouchers(1).length,0);
+  api = openDatabase(storage);
+  assert.equal(api.availableVouchers(1).length,0);
   assert.equal(api.getDB().KHACH_HANG[0].vouchers[0].used,true);
+});
+test('table map and reservations share the two-hour boundary across New Year', () => {
+  const api = openDatabase();
+  const request = { ngay_dat: '2098-12-31', gio_den: '23:30', so_nguoi: 2, so_dien_thoai: '0909876543' };
+  const first = api.createReservation(request);
+  assert.ok(first.ok, first.error);
+  const next = { ...request, ngay_dat: '2099-01-01', ban_id: first.ban.id };
+  for (const time of ['00:15', '01:29']) {
+    assert.equal(api.tableMapState(first.ban, next.ngay_dat, time).invoice?.id, first.hoaDon.id);
+    assert.equal(api.createReservation({ ...next, gio_den: time }).ok, false);
+  }
+  assert.equal(api.tableMapState(first.ban, next.ngay_dat, '01:30').invoice, null);
+  assert.ok(api.createReservation({ ...next, gio_den: '01:30' }).ok);
+});
+
+test('a member reusing demo ID 6 remains in the registered list and SQL export after reload', () => {
+  const storage = new Map();
+  let api = openDatabase(storage);
+  const admin = api.getDB().TAI_KHOAN.find(a => a.id === 1);
+  assert.ok(api.login(admin.email, admin.mat_khau_ma_hoa).ok);
+  assert.ok(api.deleteRecord('TAI_KHOAN', 6).ok);
+  const email = 'member@example.test';
+  assert.ok(api.registerCustomer({ ho_ten: 'Hội viên mới', email, mat_khau: 'demo1234' }).ok);
+  assert.equal(api.getDB().TAI_KHOAN.find(a => a.email === email).id, 6);
+  assert.equal(api.isSeedAccount(6), false);
+  api.logout();
+
+  // Simulate data saved before the browser recorded account origin.
+  const legacy = JSON.parse(storage.get(api.STORAGE_KEY));
+  for (const account of legacy.TAI_KHOAN) delete account.is_seed;
+  storage.set(api.STORAGE_KEY, JSON.stringify(legacy));
+  api = openDatabase(storage);
+  const elements = new Map();
+  const document = { addEventListener() {}, getElementById(id) {
+    if (!elements.has(id)) elements.set(id, { innerHTML: '', classList: { add() {}, remove() {} } });
+    return elements.get(id);
+  } };
+  let sql;
+  const page = { AnyenDB: api, document, AnyenUI: { renderTopNav() {}, bindTopNavEvents() {}, showToast() {} },
+    navigator: { clipboard: { writeText(value) { sql = value; return Promise.resolve(); } } } };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../frontend/src/js/pages/login.js'), 'utf8'), page);
+  assert.ok(document.getElementById('registered-accounts-list').innerHTML.includes(email));
+  const demos = document.getElementById('demo-accounts-grid').innerHTML;
+  assert.ok(demos.includes('khach1@gmail.com'));
+  assert.ok(!demos.includes(email));
+  page.copyRegisteredSql();
+  assert.ok(sql.includes(email));
+  assert.ok(!sql.includes('khach1@gmail.com'));
+});
+
+test('role boundaries, verified guest additions and closed invoice immutability', () => {
+  const api = openDatabase();
+  const store = api.getDB();
+  assert.equal(api.getRoleGroup('Chưa phân quyền'), 'GUEST');
+  const phone = '0901234567';
+  const { hoaDon } = api.createReservation({ ngay_dat:'2099-09-12', gio_den:'17:30', so_nguoi:2, so_dien_thoai:phone });
+  const signIn = id => {
+    const acc = store.TAI_KHOAN.find(row => row.id === id);
+    assert.ok(api.login(acc.email, acc.mat_khau_ma_hoa).ok);
+  };
+  assert.equal(api.addOrUpdateOrderItem(hoaDon.id, 1, 1).ok, false);
+  signIn(3);
+  assert.equal(api.addOrUpdateOrderItem(hoaDon.id, 1, 1).ok, false);
+  signIn(2);
+  assert.ok(api.transitionInvoiceStatus(hoaDon.id, 'Đã xác nhận').ok);
+  api.logout();
+  assert.equal(api.addDishForTableGuest(hoaDon.id, 1, 1, '0909999999').ok, false);
+  assert.ok(api.addDishForTableGuest(hoaDon.id, 1, 1, phone).ok);
+  signIn(1);
+  assert.ok(api.addOrUpdateOrderItem(hoaDon.id, 1, 1).ok);
+  assert.ok(api.transitionInvoiceStatus(hoaDon.id, 'Đã hủy').ok);
+  const detail = store.CHI_TIET_HOA_DON.find(row => row.hoa_don_id === hoaDon.id);
+  const before = JSON.stringify(store);
+  assert.equal(api.deleteRecord('CHI_TIET_HOA_DON', detail.id).ok, false);
+  assert.ok(api.transitionInvoiceStatus(hoaDon.id, 'Đã hủy', { phuong_thuc:'Tiền mặt' }).ok);
+  assert.equal(JSON.stringify(store), before);
+});
+
+test('all static entry points load local dependencies in the required order', () => {
+  for (const file of ['index.html', 'dat-ban.html', 'login.html', 'admin.html']) {
+    const root = path.join(__dirname, '..');
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    const scripts = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi), m => m[1]);
+    for (const script of scripts) assert.ok(fs.existsSync(path.join(root, script)), file + ' references ' + script);
+    const db = scripts.indexOf('frontend/src/js/data/anyen-db.js');
+    const utilities = scripts.indexOf('frontend/src/js/core/formatters.js');
+    assert.ok(utilities >= 0 && utilities < db);
+    if (file === 'admin.html') {
+      const dashboard = scripts.indexOf('frontend/src/js/pages/admin/dashboard.js');
+      assert.ok(dashboard > db && dashboard < scripts.indexOf('frontend/src/js/pages/admin.js'));
+    }
+  }
 });

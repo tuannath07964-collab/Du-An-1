@@ -156,7 +156,15 @@
       const store = AnyenDB.getDB();
       const acc = (store.TAI_KHOAN || []).find(function (t) { return Number(t.id) === Number(accountId); });
       if (!acc) return;
+      const role = AnyenDB.getRoleForAccount(acc);
+      if (!role || AnyenDB.getRoleGroup(role.ten_vai_tro) !== 'CUSTOMER') return;
       document.getElementById('login-email').value = acc.email || '';
+      if (!AnyenDB.isSeedAccount(acc.id)) {
+        const password = document.getElementById('login-password');
+        password.value = '';
+        password.focus();
+        return;
+      }
       document.getElementById('login-password').value = acc.mat_khau_ma_hoa || '';
       const res = AnyenDB.login(acc.email, acc.mat_khau_ma_hoa);
       if (!res.ok) {

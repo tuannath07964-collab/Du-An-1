@@ -1,4 +1,6 @@
-# An Yên Reservation — Lỗi đang mở
+# An Yên Reservation — Theo dõi hai lỗi ngày 29/11/2026
+
+**02/12/2026 · Đã sửa cả hai lỗi frontend.** Hai ca hồi quy trong `tests/check-reservations.cjs` kiểm tra sơ đồ và đơn đặt qua giao thừa, cùng danh sách hội viên, danh sách mẫu và nội dung xuất SQL sau khi tải lại. Nội dung dưới đây ghi nhận hiện trạng trước bản sửa. Trên bộ dữ liệu hiện tại, tài khoản 6 không có hồ sơ nhân viên liên kết.
 
 Cập nhật ngày 29/11/2026. Đợt nghiệm thu 19 mục trước đã kết thúc. Hai trường hợp dưới đây đều tái hiện được hai lần trên dữ liệu mẫu độc lập. Hai kiểm thử hồi quy hiện có vẫn đạt.
 

@@ -1,4 +1,8 @@
+02/12/2026 — Sao chép cả frontend/src/js/core/formatters.js và frontend/src/js/pages/admin/dashboard.js cùng các trang HTML tương ứng. Vai trò chưa nhận diện chỉ có quyền khách.
+
 AN YÊN — HƯỚNG DẪN NÂNG CẤP 28/11/2026
+
+02/12/2026 — Mở lại web ở địa chỉ và cổng cũ để tiếp tục dùng dữ liệu trình duyệt. Web tính thời gian giữ bàn qua ngày. Với tài khoản cũ chưa có dấu nguồn gốc, web đối chiếu ID và ít nhất hai dấu hiệu mẫu (email, thông tin đăng nhập mẫu, thời điểm tạo cùng vai trò mẫu). Nếu thiếu căn cứ, web xử lý tài khoản như tài khoản do người dùng tạo. Các đơn và ID hiện có được giữ nguyên. Không cần chạy SQL.
 
 01/12/2026 — Thêm backend Java 21 thử nghiệm dùng bộ nhớ tại cổng 8081, API chọn bàn, tạo đơn, tra phiếu và xác nhận tại quầy. Hướng dẫn khởi động và kiểm thử trong README.md. Không cần chạy SQL.
 
