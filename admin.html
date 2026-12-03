@@ -8,8 +8,9 @@
 
 
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
-  <link rel="stylesheet" href="frontend/src/css/anyen-portal.css" />
-<link rel="stylesheet" href="frontend/src/css/daylight.css">
+  <link rel="stylesheet" href="frontend/src/styles/components/portal.css" />
+<link rel="stylesheet" href="frontend/src/styles/tokens.css">
+<link rel="stylesheet" href="frontend/src/styles/daylight.css">
 </head>
 <body class="min-h-screen flex flex-col">
   <div id="ay-top-nav"></div>
@@ -146,7 +147,7 @@
             <p class="text-xs text-[#98a59b] mt-0.5">Nhấn vào từng đơn để xem các món đang gọi, gọi thêm món hoặc thu tiền.</p>
           </div>
           <div class="flex items-center gap-2.5 flex-wrap">
-            <input id="orders-search" type="text" oninput="renderOrdersView()" placeholder="Tìm tên khách, SĐT, số bàn..." class="ay-input w-56 text-xs" />
+            <input id="orders-search" type="text" oninput="scheduleSearch(renderOrdersView)" placeholder="Tìm tên khách, SĐT, số bàn..." class="ay-input w-56 text-xs" />
             <button type="button" onclick="openNewBookingModal(null)" class="ay-btn-primary px-4 py-2 text-xs">
               + Tạo đơn mới
             </button>
@@ -154,7 +155,8 @@
         </div>
 
         <div id="orders-status-pills" class="flex items-center gap-2 flex-wrap"></div>
-        <div id="orders-list-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        <span id="orders-pages"></span>
+<div id="orders-list-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </section>
 
       <!-- =================================================================== -->
@@ -167,7 +169,7 @@
             <p class="text-xs text-[#98a59b] mt-0.5">Tra cứu số lần ghé thăm và điểm tích lũy của thực khách.</p>
           </div>
           <div class="flex items-center gap-2.5">
-            <input id="cust-search" type="text" oninput="renderCustomersView()" placeholder="Tìm tên hoặc SĐT..." class="ay-input w-52 text-xs" />
+            <input id="cust-search" type="text" oninput="scheduleSearch(renderCustomersView)" placeholder="Tìm tên hoặc SĐT..." class="ay-input w-52 text-xs" />
             <button type="button" onclick="openFriendlyCustomerModal(null)" class="ay-btn-primary px-4 py-2 text-xs">+ Thêm khách</button>
           </div>
         </div>
@@ -274,8 +276,21 @@
               <h1 class="ay-serif text-lg text-[#f4d9a0]">Quản lý dữ liệu hệ thống (11 bảng)</h1>
               <p class="text-[11px] text-[#98a59b]">Công cụ dành riêng cho Quản lý kiểm tra và chỉnh sửa chi tiết từng bảng dữ liệu.</p>
             </div>
-            <input id="adv-search" type="text" oninput="renderAdvancedTable()" placeholder="Tìm nhanh trong bảng..." class="ay-input w-52 text-xs" />
+            <input id="adv-search" type="text" oninput="scheduleSearch(renderAdvancedTable)" placeholder="Tìm nhanh trong bảng..." class="ay-input w-52 text-xs" />
           </div>
+        <!-- Newly Registered Customer Accounts -->
+        <div id="registered-accounts-section" class="hidden pt-4 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-[#88f9c0]">Tài khoản mới đã lưu vào Database</h2>
+              <p class="text-[11px] text-[#98a59b]">Lưu tách biệt trong bảng <code class="text-[#f4d9a0]">TAI_KHOAN</code> &amp; <code class="text-[#f4d9a0]">KHACH_HANG</code> (không trộn với tài khoản mẫu).</p>
+            </div>
+            <button type="button" onclick="copyRegisteredSql()" class="ay-btn-ghost px-3 py-1.5 text-[11px] text-[#88f9c0] border-[#88f9c0]/35">
+              Xuất SQL Server INSERT
+            </button>
+          </div>
+          <div id="registered-accounts-list" class="space-y-2"></div>
+        </div>
           <div id="adv-entity-tabs" class="flex items-center gap-1.5 flex-wrap"></div>
         </div>
 
@@ -283,7 +298,8 @@
           <div class="space-y-1">
             <div class="flex items-center gap-2">
               <span id="adv-table-badge" class="px-2.5 py-0.5 rounded-lg bg-[#88f9c0] text-[#0b140e] ay-mono text-xs font-bold"></span>
-              <span id="adv-row-count" class="text-xs text-[#98a59b]"></span>
+              <span id="advanced-pages"></span>
+<span id="adv-row-count" class="text-xs text-[#98a59b]"></span>
             </div>
             <p id="adv-table-desc" class="text-xs text-[#98a59b]"></p>
           </div>
@@ -403,9 +419,24 @@
   </div>
 
   <script src="frontend/src/js/core/formatters.js"></script>
+<script src="frontend/src/js/core/credentials.js"></script>
+<script src="frontend/src/js/data/schema.js"></script>
+<script src="frontend/src/js/data/seed.js"></script>
+<script src="frontend/src/js/data/auth.js"></script>
+<script src="frontend/src/js/data/vouchers.js"></script>
+<script src="frontend/src/js/data/tables.js"></script>
 <script src="frontend/src/js/data/anyen-db.js"></script>
   <script src="frontend/src/js/ui/anyen-ui.js"></script>
   <script src="frontend/src/js/pages/admin/dashboard.js"></script>
-  <script src="frontend/src/js/pages/admin.js"></script>
+  <script src="frontend/src/js/pages/admin/floor-map.js"></script>
+<script src="frontend/src/js/pages/admin/orders.js"></script>
+<script src="frontend/src/js/pages/admin/invoice-drawer.js"></script>
+<script src="frontend/src/js/pages/admin/customers.js"></script>
+<script src="frontend/src/js/pages/admin/catalog.js"></script>
+<script src="frontend/src/js/pages/admin/staff.js"></script>
+<script src="frontend/src/js/pages/admin/advanced.js"></script>
+<script src="frontend/src/js/pages/admin/new-booking.js"></script>
+<script src="frontend/src/js/pages/admin/entity-form.js"></script>
+<script src="frontend/src/js/pages/admin.js"></script>
 </body>
 </html>

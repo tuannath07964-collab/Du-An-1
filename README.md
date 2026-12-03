@@ -10,29 +10,24 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 .
 ├── index.html                        # Trang chủ: intro Canvas/GSAP, Linh Long 3D, không gian 3D, đặt nhanh & điều phối hôm nay
 ├── dat-ban.html                      # Đặt bàn 3 bước, chọn món trước, ví ưu đãi & tab Lịch hẹn / Điểm thưởng
-├── login.html                        # Đăng nhập, đăng ký hội viên (+50 điểm) & xuất SQL Server INSERT
+├── login.html                        # Đăng nhập, đăng ký hội viên (+50 điểm)
 ├── admin.html                        # Cổng điều hành (Nhân viên & Quản lý): sơ đồ bàn, đơn hàng, thu ngân, CRUD 11 bảng
 ├── quan-ly.html                      # Lối vào cũ tự động chuyển hướng sang admin.html
 ├── .agent/workflows/                 # Workflow hỗ trợ kiểm tra code (audit.md) & sắp xếp kiến trúc (organize.md)
 ├── frontend/src/
-│   ├── css/
-│   │   ├── daylight.css              # Bảng màu sáng giấy gạo – xanh trà dùng chung toàn dự án
-│   │   ├── home.css                  # Kiểu hiển thị trang chủ & màn hình intro loader
-│   │   ├── anyen-portal.css          # Kiểu hiển thị dùng chung cho login, dat-ban và admin
-│   │   ├── anyen-music.css           # Giao diện trình phát nhạc nền dùng chung
-│   │   └── table-map.css             # Chú giải & màu trạng thái bàn (free, pending, busy, maint)
+│   ├── styles/                       # tokens.css, daylight.css, components/ và pages/
 │   └── js/
 │       ├── data/anyen-db.js          # Bộ máy dữ liệu 11 bảng ERD, phiên đăng nhập, quy tắc giữ bàn & ví ưu đãi
 │       ├── ui/anyen-ui.js            # Navbar dùng chung, toast, hộp thoại xác nhận, icon SVG & ảnh món ăn
 │       ├── ui/booking-receipt.js     # Lưu SĐT gắn theo mã đặt bàn trên trình duyệt khách
-│       ├── media/anyen-models.js     # Nạp mô hình GLB qua HTTP hoặc file-preview.js khi mở bằng file://
-│       ├── media/anyen-music.js      # Trình phát nhạc nền chung, canvas visualizer & lưu nhạc cá nhân vào IndexedDB
+│       ├── features/models-3d/model-loader.js     # Nạp mô hình GLB qua HTTP hoặc file-preview.js khi mở bằng file://
+│       ├── features/music-player/player.js      # Trình phát nhạc nền chung, canvas visualizer & lưu nhạc cá nhân vào IndexedDB
 │       └── pages/
-│           ├── home/intro.js         # Canvas 2D KVCore loader (có nút bỏ qua), GSAP & hoạt ảnh Linh Long
-│           ├── home/space.js         # Tương tác mô hình nhà hàng 3D, 5 điểm tham quan & thanh công cụ góc nhìn
-│           ├── home/reservations.js  # Form đặt nhanh & đồng bộ bảng điều phối / sơ đồ khu vực trên index.html
+│           ├── home/intro-loader.js         # Canvas 2D KVCore loader (có nút bỏ qua), GSAP & hoạt ảnh Linh Long
+│           ├── home/space-viewer.js         # Tương tác mô hình nhà hàng 3D, 5 điểm tham quan & thanh công cụ góc nhìn
+│           ├── home/quick-booking.js  # Form đặt nhanh & đồng bộ bảng điều phối / sơ đồ khu vực trên index.html
 │           ├── booking.js            # Logic trang dat-ban.html (3 bước đặt bàn, modal bàn bận, ví ưu đãi, tra cứu)
-│           ├── login.js              # Logic trang login.html (đăng nhập, đăng ký, xuất SQL INSERT hội viên mới)
+│           ├── login/login-page.js              # Logic trang login.html (đăng nhập, đăng ký)
 │           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, CRUD)
 │           └── admin-redirect.js     # Script chuyển hướng cho quan-ly.html
 ├── backend/                          # Backend Java 21 thử nghiệm dùng bộ nhớ (tách biệt với AnyenDB)
@@ -56,7 +51,7 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 ├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
 ├── tools/                            # build-file-preview.cjs (đóng gói GLB sang file-preview.js)
 ├── tests/                            # check-reservations.cjs & backend-reservations.cjs
-├── docs/                             # bao-cao-kiem-tra-code.md (theo dõi các lỗi đang mở)
+├── docs/                             # bao-cao-kiem-tra-code.md và TASKS.md (tiến độ và bằng chứng kiểm thử)
 ├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
 ├── READ_ME_FIRST.md                  # Quy tắc bắt buộc khi tiếp nhận & chỉnh sửa dự án
 ├── UPGRADE-NOTES.txt                 # Nhật ký kỹ thuật & hướng dẫn nâng cấp dữ liệu trình duyệt
@@ -78,14 +73,14 @@ Mở `http://127.0.0.1:8080/` bằng Chrome hoặc Edge có WebGL 2. Toàn bộ 
 | Trang | Chức năng |
 |---|---|
 | `index.html` | Intro có nút bỏ qua (`#skip`), Linh Long 3D, khám phá nhà hàng theo 5 điểm tham quan, đặt nhanh và xem tình hình phục vụ trong ngày |
-| `login.html` | Đăng ký (+50 điểm chào mừng), đăng nhập hội viên, chọn nhanh tài khoản mẫu và xuất câu lệnh SQL Server `INSERT` cho hội viên mới |
+| `login.html` | Đăng ký (+50 điểm chào mừng), đăng nhập hội viên, chọn nhanh tài khoản mẫu |
 | `dat-ban.html` | Đặt bàn 3 bước (chọn thời gian/số khách, chọn bàn theo khung giờ, chọn món & ưu đãi từ ví); tab `Lịch hẹn & Điểm thưởng` để xem thẻ hội viên, ví ưu đãi và tra cứu/hủy đơn |
-| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, tiếp nhận đơn, drawer gọi món an toàn chống bấm nhầm x2, thu ngân 3 mốc tiến trình, đổi điểm lấy ưu đãi, báo cáo và CRUD 11 bảng |
+| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, tiếp nhận đơn, drawer gọi món an toàn chống bấm nhầm x2, thu ngân 4 mốc tiến trình, đổi điểm lấy ưu đãi, báo cáo và CRUD 11 bảng |
 | `quan-ly.html` | Lối vào cũ chuyển hướng sang `admin.html` |
 
 ### Giao diện, ví ưu đãi & sơ đồ bàn
 
-- **Bảng màu & chú giải chung:** Giao diện giấy gạo và xanh trà dùng bảng màu trong `frontend/src/css/daylight.css`; nút chính màu xanh ngọc đậm. Sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay, còn Bước 02 ở `dat-ban.html` lọc theo ngày và giờ đang chọn. Cả hai trang dùng chung chú giải trong `frontend/src/css/table-map.css`: xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận hoặc đang phục vụ, xám bảo trì.
+- **Bảng màu & chú giải chung:** Giao diện giấy gạo và xanh trà dùng bảng màu trong `frontend/src/styles/daylight.css`; nút chính màu xanh ngọc đậm. Sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay, còn Bước 02 ở `dat-ban.html` lọc theo ngày và giờ đang chọn. Cả hai trang dùng chung chú giải trong `frontend/src/styles/components/table-map.css`: xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận hoặc đang phục vụ, xám bảo trì.
 - **Ví hội viên & ưu đãi:** Nhân viên mở mục **Khách hàng** trong `admin.html`, chọn ưu đãi rồi đổi điểm vào ví hội viên (`ANYEN10` cần 50 điểm, `LINHLONG50K` cần 100 điểm, `VIP15` cần 150 điểm). Ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại; mỗi lượt đổi dùng cho một hóa đơn. Đặt bàn giữ một lượt, hủy đơn hoặc gỡ ưu đãi trước thanh toán trả lượt về ví, thanh toán tiêu một lượt.
 - **Thu ngân & tra cứu:** Thu ngân ghi nhận hình thức thanh toán sau bữa ăn; thanh tiến trình trong drawer hiển thị 3 mốc chính (`Chờ xác nhận` → `Đang phục vụ` → `Đã thanh toán`) trong khi nhật ký vẫn ghi đủ bước xác nhận giữ bàn. Khách tra cứu bằng số điện thoại hiển thị ngày, giờ và trạng thái; trình duyệt đã lưu phiếu qua `BookingReceipt` có thể mở chi tiết.
 - **Tương tác mô hình 3D:** Mô hình nhà hàng tự xoay khi mở (trừ khi thiết bị bật giảm chuyển động); chạm để dừng/tiếp tục, kéo để xoay góc nhìn, chọn tên khu vực dưới mô hình để xem chi tiết và chuyển sang `dat-ban.html?zone=...`. Nhấn `Esc` để đóng thẻ điểm tham quan và đưa camera về góc ban đầu. Linh Long bắt đầu ở trạng thái nghỉ (`AnYen_Life`) và nút **Đánh thức Linh Long** phát lại hoạt ảnh gầm (`AnYen_Roar`).
@@ -147,7 +142,7 @@ node --test tests/backend-reservations.cjs tests/check-reservations.cjs
 
 ## Âm thanh và mô hình 3D
 
-- **Trình phát nhạc:** Ba trang dành cho khách (`index.html`, `dat-ban.html`, `login.html`) dùng chung `frontend/src/js/media/anyen-music.js` và `frontend/src/css/anyen-music.css`. Nhạc đi kèm khai báo tại `music/playlist.json`; nhạc người dùng tự thêm lưu trong IndexedDB `anyen-music`. Xem `music/README.txt` để thêm bài và ảnh bìa trong `music/covers/`.
+- **Trình phát nhạc:** Ba trang dành cho khách (`index.html`, `dat-ban.html`, `login.html`) dùng chung `frontend/src/js/features/music-player/player.js` và `frontend/src/styles/components/music-player.css`. Nhạc đi kèm khai báo tại `music/playlist.json`; nhạc người dùng tự thêm lưu trong IndexedDB `anyen-music`. Xem `music/README.txt` để thêm bài và ảnh bìa trong `music/covers/`.
 - **Mô hình 3D:** Hai tệp GLB nằm trong `assets/models/` (`guardian-dragon-rigged.glb` dùng clip `AnYen_Roar` và `AnYen_Life`; `restaurant-cube.glb` cho không gian nhà hàng). Có thể mở trực tiếp `index.html` bằng `file://` trong Edge nhờ `assets/models/file-preview.js`. Sau khi thay đổi tệp GLB, chạy lệnh sau để đồng bộ bản xem từ ổ đĩa (bản chạy qua HTTP vẫn tải trực tiếp tệp `.glb`):
 
 ```sh
@@ -173,3 +168,5 @@ Script ghi tệp Blender vào `3d-source/blender/restaurant-cube.blend`, xuất 
 - `assets/fonts/` chứa 5 họ chữ WOFF2 (`Bangers`, `Ma Shan Zheng`, `Permanent Marker`, `Playfair Display`, `Source Sans 3`) kèm `fonts.css` và giấy phép của từng họ chữ.
 - `archive/checkpoints.tar.xz` lưu nén 13 tệp lịch sử (11 bản HTML cũ, mô hình rồng chưa rig `archive/old-models/guardian-dragon.glb` và bản sao lưu `3d-source/blender/restaurant-cube.blend1`). Dùng `tar -tf archive/checkpoints.tar.xz` để liệt kê; giải nén vào thư mục trống khi cần khôi phục.
 - Tài liệu và quy trình khác: quy tắc làm việc tại `READ_ME_FIRST.md`, lịch sử thay đổi tại `CHANGELOG.md`, ghi chú nâng cấp tại `UPGRADE-NOTES.txt`, báo cáo lỗi đang mở tại `docs/bao-cao-kiem-tra-code.md`, và các workflow rà soát tại `.agent/workflows/`.
+
+Quản trị viên mở mục quản trị dữ liệu trong Cổng điều hành để xuất hội viên. Khách tra cứu bằng mã đặt bàn và số điện thoại. Thanh toán hóa đơn 0 đồng được cộng 0 điểm. Xem [tiến độ kiểm thử](docs/TASKS.md).

@@ -8,10 +8,11 @@
 
 
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
-  <link rel="stylesheet" href="frontend/src/css/anyen-portal.css" />
-  <link rel="stylesheet" href="frontend/src/css/anyen-music.css" />
-<link rel="stylesheet" href="frontend/src/css/table-map.css">
-<link rel="stylesheet" href="frontend/src/css/daylight.css">
+  <link rel="stylesheet" href="frontend/src/styles/components/portal.css" />
+  <link rel="stylesheet" href="frontend/src/styles/components/music-player.css" />
+<link rel="stylesheet" href="frontend/src/styles/components/table-map.css">
+<link rel="stylesheet" href="frontend/src/styles/tokens.css">
+<link rel="stylesheet" href="frontend/src/styles/daylight.css">
 </head>
 <body class="min-h-screen flex flex-col">
   <div id="ay-top-nav"></div>
@@ -245,10 +246,22 @@
   </div>
 
   <script src="frontend/src/js/core/formatters.js"></script>
+<script src="frontend/src/js/core/credentials.js"></script>
+<script src="frontend/src/js/data/schema.js"></script>
+<script src="frontend/src/js/data/seed.js"></script>
+<script src="frontend/src/js/data/auth.js"></script>
+<script src="frontend/src/js/data/vouchers.js"></script>
+<script src="frontend/src/js/data/tables.js"></script>
 <script src="frontend/src/js/data/anyen-db.js"></script>
 <script src="frontend/src/js/ui/booking-receipt.js"></script>
   <script src="frontend/src/js/ui/anyen-ui.js"></script>
-  <script src="frontend/src/js/media/anyen-music.js"></script>
-  <script src="frontend/src/js/pages/booking.js"></script>
+  <script src="frontend/src/js/features/music-player/visualizer-core.js"></script>
+<script src="frontend/src/js/features/music-player/tag-reader.js"></script>
+<script src="frontend/src/js/features/music-player/idb-store.js"></script>
+<script src="frontend/src/js/features/music-player/player.js"></script>
+  <script src="frontend/src/js/pages/booking/tables.js"></script>
+<script src="frontend/src/js/pages/booking/menu-cart.js"></script>
+<script src="frontend/src/js/pages/booking/my-bookings.js"></script>
+<script src="frontend/src/js/pages/booking.js"></script>
 </body>
 </html>

@@ -1,15 +1,3 @@
-/* An Yên — giấy gạo, trà nhạt và mực xanh rừng */
-:root {
-  color-scheme: light;
-  --rice:#f7f3e8; --ivory:#fffcf5; --tea:#e3ecdf; --forest:#203c30;
-  --jade:#246347; --leaf:#486052; --edge:#b9c6b6; --ochre:#76501d;
-  --bg:var(--rice); --panel:var(--ivory); --paper:var(--forest); --mint:var(--jade);
-  --cream:var(--forest); --muted:var(--leaf); --orange:var(--ochre); --line:var(--edge);
-  --ay-bg:var(--rice); --ay-bg-elevated:var(--ivory); --ay-panel:var(--ivory);
-  --ay-panel-2:var(--tea); --ay-panel-hover:#d5e3d4; --ay-paper:var(--forest);
-  --ay-mint:var(--jade); --ay-muted:var(--leaf); --ay-cream:var(--forest);
-  --ay-orange:var(--ochre); --ay-line:var(--edge); --ay-line-mint:#94b29e; --ay-line-gold:#cbb998;
-}
 body { background:var(--rice); color:var(--forest); }
 :focus-visible { outline:2px solid var(--jade); outline-offset:3px; }
 header,.ay-glass { background:rgba(247,243,232,.97); border-color:var(--edge); }

@@ -361,7 +361,7 @@ table,
 .member-wallet h3 { color:#f4d9a0; margin-bottom:.4rem; }
 .member-wallet ul { display:flex; flex-wrap:wrap; gap:.5rem; }
 .member-wallet li { border:1px solid #88f9c04d; border-radius:.6rem; padding:.35rem .65rem; }
-.invoice-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; font-size:.75rem; }
+.invoice-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; font-size:.75rem; }
 .invoice-step { border:1px solid #ffffff19; border-radius:.5rem; padding:.4rem; text-align:center; }
 .invoice-step:not([aria-current]) { color:#aebbb1; background:#141c16; }
 @media(max-width:600px){.member-overview { grid-template-columns:minmax(0,1fr); }}

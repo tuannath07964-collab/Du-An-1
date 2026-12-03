@@ -1,5 +1,8 @@
     function getRedirectTarget(roleGroup) {
-      if (roleGroup === 'CUSTOMER') return 'dat-ban.html';
+      if (roleGroup === 'CUSTOMER') {
+        const next = new URLSearchParams(window.location.search).get('next');
+        return /^(?:dat-ban|index)\.html(?:[?#].*)?$/.test(next || '') ? next : 'dat-ban.html';
+      }
       const params = new URLSearchParams(window.location.search);
       const next = params.get('next');
       if (next && /^[a-zA-Z0-9_-]+\.html([?#].*)?$/.test(next)) {
@@ -91,68 +94,9 @@
         `;
       }).join('');
 
-      renderRegisteredAccounts();
     }
 
-    function getRegisteredCustomers(store) {
-      return store.TAI_KHOAN.filter(acc => {
-        const role = AnyenDB.getRoleForAccount(acc);
-        return !AnyenDB.isSeedAccount(acc.id) && role && AnyenDB.getRoleGroup(role.ten_vai_tro) === 'CUSTOMER';
-      });
-    }
-
-    function renderRegisteredAccounts() {
-      const store = AnyenDB.getDB();
-      const sec = document.getElementById('registered-accounts-section');
-      const list = document.getElementById('registered-accounts-list');
-      const customAccs = getRegisteredCustomers(store);
-      if (!customAccs.length) {
-        sec.classList.add('hidden');
-        return;
-      }
-      sec.classList.remove('hidden');
-      list.innerHTML = customAccs.map(function (acc) {
-        const kh = (store.KHACH_HANG || []).find(function (k) { return Number(k.tai_khoan_id) === Number(acc.id); });
-        return `
-          <div class="rounded-xl border border-[#88f9c0]/25 bg-[#1b2b20] p-3 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-xs font-semibold text-[#f4efe5] truncate">${AnyenDB.escapeHtml(kh ? kh.ho_ten : acc.email)} <span class="text-[#88f9c0]">(ID #${acc.id})</span></div>
-              <div class="text-[11px] text-[#98a59b] truncate">${AnyenDB.escapeHtml(acc.email)}${kh && kh.so_dien_thoai ? ' · ' + AnyenDB.escapeHtml(kh.so_dien_thoai) : ''}</div>
-            </div>
-            <button type="button" data-quick-login-id="${acc.id}"
-                    class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#88f9c0]/15 text-[#88f9c0] hover:bg-[#88f9c0]/25 cursor-pointer shrink-0">
-              Đăng nhập →
-            </button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function copyRegisteredSql() {
-      const store = AnyenDB.getDB();
-      const customAccs = getRegisteredCustomers(store);
-      if (!customAccs.length) return;
-      const escSql = function (v) { return String(v || '').replace(/'/g, "''"); };
-      const lines = customAccs.map(function (acc) {
-        const kh = (store.KHACH_HANG || []).find(function (k) { return Number(k.tai_khoan_id) === Number(acc.id); });
-        const s1 = `INSERT INTO TAI_KHOAN (id, vai_tro_id, email, mat_khau_ma_hoa, dang_hoat_dong, ngay_tao) VALUES (${acc.id}, ${acc.vai_tro_id}, N'${escSql(acc.email)}', N'${escSql(acc.mat_khau_ma_hoa)}', ${acc.dang_hoat_dong ? 1 : 0}, '${escSql(acc.ngay_tao)}');`;
-        const s2 = kh ? `\nINSERT INTO KHACH_HANG (id, tai_khoan_id, ho_ten, so_dien_thoai, diem_tich_luy, ngay_tao) VALUES (${kh.id}, ${acc.id}, N'${escSql(kh.ho_ten)}', '${escSql(kh.so_dien_thoai)}', ${kh.diem_tich_luy || 0}, '${escSql(kh.ngay_tao)}');` : '';
-        return s1 + s2;
-      }).join('\n');
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(lines).then(function () {
-          AnyenUI.showToast('Đã sao chép câu lệnh SQL INSERT vào clipboard!');
-        }).catch(function () {
-          AnyenUI.showToast('Đã tạo SQL INSERT (xem Console).');
-          console.log(lines);
-        });
-      } else {
-        console.log(lines);
-        AnyenUI.showToast('Đã xuất SQL INSERT ra Console.');
-      }
-    }
-
-    function quickLoginById(accountId) {
+    async function quickLoginById(accountId) {
       const store = AnyenDB.getDB();
       const acc = (store.TAI_KHOAN || []).find(function (t) { return Number(t.id) === Number(accountId); });
       if (!acc) return;
@@ -165,8 +109,7 @@
         password.focus();
         return;
       }
-      document.getElementById('login-password').value = acc.mat_khau_ma_hoa || '';
-      const res = AnyenDB.login(acc.email, acc.mat_khau_ma_hoa);
+      const res = await AnyenDB.login(acc.email, acc.mat_khau_ma_hoa);
       if (!res.ok) {
         AnyenUI.showToast(res.error, 'error');
         return;
@@ -183,11 +126,14 @@
       quickLoginById(btn.getAttribute('data-quick-login-id'));
     });
 
-    function handleLoginSubmit(event) {
+    async function handleLoginSubmit(event) {
       event.preventDefault();
+      if (event.target.dataset.pending) return;
+      event.target.dataset.pending = '1';
       const fd = new FormData(event.target);
-      const res = AnyenDB.login(fd.get('email'), fd.get('password'));
+      const res = await AnyenDB.login(fd.get('email'), fd.get('password'));
       if (!res.ok) {
+        delete event.target.dataset.pending;
         AnyenUI.showToast(res.error, 'error');
         return;
       }
@@ -197,16 +143,19 @@
       }, 300);
     }
 
-    function handleRegisterSubmit(event) {
+    async function handleRegisterSubmit(event) {
       event.preventDefault();
+      if (event.target.dataset.pending) return;
+      event.target.dataset.pending = '1';
       const fd = new FormData(event.target);
-      const res = AnyenDB.registerCustomer({
+      const res = await AnyenDB.registerCustomer({
         ho_ten: fd.get('ho_ten'),
         so_dien_thoai: fd.get('so_dien_thoai'),
         email: fd.get('email'),
         mat_khau: fd.get('mat_khau')
       });
       if (!res.ok) {
+        delete event.target.dataset.pending;
         AnyenUI.showToast(res.error, 'error');
         return;
       }
@@ -225,3 +174,7 @@
     renderSessionNotice();
     renderDemoAccounts();
   
+
+    window.addEventListener?.('storage', event => {
+      if ([AnyenDB.SESSION_KEY, AnyenDB.STORAGE_KEY, null].includes(event.key)) { renderDemoAccounts(); renderSessionNotice(); }
+    });

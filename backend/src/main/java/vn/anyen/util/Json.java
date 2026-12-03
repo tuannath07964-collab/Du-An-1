@@ -7,8 +7,9 @@ public final class Json {
     private Json() {}
     public static String encode(Object value) {
         if (value instanceof Map<?,?> m) return m.entrySet().stream()
-            .map(e -> encode(e.getKey().toString()) + ":" + encode(e.getValue())).collect(Collectors.joining(",","{","}"));
+            .map(e -> encode(String.valueOf(e.getKey())) + ":" + encode(e.getValue())).collect(Collectors.joining(",","{","}"));
         if (value instanceof Collection<?> c) return c.stream().map(Json::encode).collect(Collectors.joining(",","[","]"));
+        if (value instanceof Double d && !Double.isFinite(d) || value instanceof Float f && !Float.isFinite(f)) return "null";
         if (value instanceof Number || value instanceof Boolean) return value.toString();
         if (value == null) return "null";
         var out = new StringBuilder("\"");

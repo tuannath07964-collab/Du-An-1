@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.util.*;
 
 public final class ReservationController implements HttpHandler {
+    private static final String UUID_PATH = "(?i:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})";
     private final ReservationService service;
     private final byte[] key;
     public ReservationController(ReservationService service, String staffKey) {
@@ -23,8 +24,10 @@ public final class ReservationController implements HttpHandler {
         if (data == null || data.isEmpty()) return values;
         for (String part : data.split("&")) {
             String[] pair = part.split("=",2);
-            if (pair.length == 2) values.put(URLDecoder.decode(pair[0],StandardCharsets.UTF_8),
-                URLDecoder.decode(pair[1],StandardCharsets.UTF_8));
+            if (pair.length != 2 || pair[0].isBlank()) throw new IllegalArgumentException("Trường biểu mẫu không hợp lệ.");
+            String name = URLDecoder.decode(pair[0], StandardCharsets.UTF_8);
+            if (values.putIfAbsent(name, URLDecoder.decode(pair[1], StandardCharsets.UTF_8)) != null)
+                throw new IllegalArgumentException("Trường biểu mẫu bị lặp.");
         }
         return values;
     }
@@ -42,6 +45,8 @@ public final class ReservationController implements HttpHandler {
     }
     public void handle(HttpExchange x) throws IOException {
         try {
+            x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            x.getResponseHeaders().set("X-Frame-Options", "DENY");
             String path=x.getRequestURI().getPath(), method=x.getRequestMethod();
             String staff=x.getRequestHeaders().getFirst("X-Staff-Key");
             if (path.startsWith("/api/staff/") && (staff==null || !MessageDigest.isEqual(key,staff.getBytes(StandardCharsets.UTF_8)))) {
@@ -53,13 +58,18 @@ public final class ReservationController implements HttpHandler {
             if (path.equals("/api/tables") && method.equals("GET")) {
                 send(x,200,service.availability(service.arrival(fields(x.getRequestURI().getRawQuery()))));
             } else if (path.equals("/api/reservations") && method.equals("POST")) {
+                String type = x.getRequestHeaders().getFirst("Content-Type");
+                if (type == null || !"application/x-www-form-urlencoded".equalsIgnoreCase(type.split(";", 2)[0].trim())) {
+                    send(x, 415, Map.of("error", "Cần gửi biểu mẫu đặt bàn."));
+                    return;
+                }
                 byte[] body=x.getRequestBody().readNBytes(4097);
                 if(body.length>4096){send(x,413,Map.of("error","Phiếu quá dài."));return;}
                 send(x,201,view(service.reserve(fields(new String(body,StandardCharsets.UTF_8)))));
             } else if (path.equals("/api/staff/reservations") && method.equals("GET")) {
                 send(x,200,service.list().stream().map(ReservationController::view).toList());
-            } else if ((path.matches("/api/receipts/[0-9a-f-]{36}") && method.equals("GET")) ||
-                       (path.matches("/api/staff/confirm/[0-9a-f-]{36}") && method.equals("POST"))) {
+            } else if ((path.matches("/api/receipts/" + UUID_PATH) && method.equals("GET")) ||
+                       (path.matches("/api/staff/confirm/" + UUID_PATH) && method.equals("POST"))) {
                 UUID id=UUID.fromString(path.substring(path.lastIndexOf('/')+1));
                 Reservation row=method.equals("GET") ? service.receipt(id) : service.confirm(id);
                 if(row==null) send(x,404,Map.of("error","Phiếu không còn trong phiên máy chủ này."));
@@ -67,6 +77,7 @@ public final class ReservationController implements HttpHandler {
             } else send(x,404,Map.of("error","Không tìm thấy API."));
         } catch (IllegalArgumentException e) { send(x,400,Map.of("error",e.getMessage())); }
           catch (IllegalStateException e) { send(x,409,Map.of("error",e.getMessage())); }
+          catch (RuntimeException e) { send(x,500,Map.of("error","Máy chủ chưa thể xử lý yêu cầu.")); }
           finally { x.close(); }
     }
 }

@@ -1,0 +1,293 @@
+# Tiến độ cải thiện An Yên
+
+Mốc khởi đầu `7b9c37c`, nhánh `fix/audit-and-sync`. Mỗi dòng nguồn dẫn đến nhận xét, phạm vi và các trường hợp biên tương ứng. Các ví dụ code trong audit là đề xuất, cần kiểm chứng với mã thực tế.
+
+Trạng thái: Chưa thực hiện · Đang thực hiện · Đã thực hiện nhưng chưa kiểm thử · Hoàn thành và đã kiểm thử · Cần người dùng phê duyệt.
+
+| Mã | Ưu tiên | Phạm vi | Trạng thái |
+|---|---|---|---|
+| DB1 | P0 | Lỗi quota, storage cấm đọc/ghi, snapshot hỏng, session và tính nguyên tử đa tab | Đang thực hiện |
+| DB2 | P0 | Mật khẩu thực, tài khoản mẫu, SQL xuất ra clipboard và console | Hoàn thành và đã kiểm thử |
+| DB3 | P0 | Quyền thao tác hóa đơn, chủ phiếu, mã đặt bàn + số điện thoại, vai trò và phạm vi đọc | Đang thực hiện |
+| DB4 | P1 | Sức chứa, ngày giờ, khung 120 phút, bàn qua đêm, trạng thái sơ đồ, đặt trùng | Hoàn thành và đã kiểm thử |
+| DB5 | P1 | Số tiền, chỉnh đơn CRUD, điều kiện voucher, giữ/nhả và điểm thưởng | Đang thực hiện |
+| DB6 | P2 | ID, migration seed, thời gian tạo, danh bạ và tính toàn vẹn FK | Đang thực hiện |
+| UI1 | P1 | Khung giờ, chọn bàn, giỏ món ngừng phục vụ, hash, tìm phiếu, dữ liệu đa tab | Đang thực hiện |
+| UI2 | P1 | Đăng nhập, redirect, đăng ký, clipboard fallback, double-submit | Đang thực hiện |
+| UI3 | P2 | Modal, focus, Escape, toast, badge, icon, ảnh món và navbar | Đang thực hiện |
+| UI4 | P2 | Dashboard, drawer, CRUD, trạng thái, escape, phân trang và tìm kiếm | Đang thực hiện |
+| M1 | P1 | Parser ảnh bìa, giới hạn vùng đọc, MIME, thu hồi URL | Đang thực hiện |
+| M2 | P2 | Canvas nghỉ, chuyển bài, kéo thả, autoplay, đồng bộ playlist | Đang thực hiện |
+| M3 | P2 | 3D file://, đường dẫn gốc, thứ tự DOM và bộ nhớ | Đang thực hiện |
+| J1 | P1 | HTTP Java, static GET/HEAD, headers, port, form, UUID, xử lý lỗi và JSON | Đang thực hiện |
+| J2 | P1 | Service giờ/điện thoại, danh sách bàn, hiệu năng tra cứu repository | Hoàn thành và đã kiểm thử |
+| QA | P1 | VM/browser storage, auth, vòng đời tiến trình Java, HTTP, ca biên và media | Đang thực hiện |
+| REF | P2 | Tách module static, tổ chức CSS/JS, tránh trùng logic, tương thích API và file:// | Đang thực hiện |
+| ARC | P0 | Tích hợp Java/SQL, thiết kế lưu trữ và xung đột ERD, xác thực máy chủ | Cần người dùng phê duyệt |
+| DEL | P3 | Xóa tài nguyên, tính năng hoặc đổi chính sách sản phẩm | Cần người dùng phê duyệt |
+
+## Phụ thuộc và rủi ro
+
+DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và media độc lập. Tách script sau kiểm thử hành vi và kiểm tra thứ tự tải. SQL, chính sách retention, giao diện mới và xóa chức năng cần phê duyệt. Giữ các bản sửa ca giao thừa, ID 6, RBAC và hóa đơn chốt đã kiểm thử ở mốc đầu.
+
+## Đối chiếu theo nguồn
+
+### audit-core-db-ui-tests
+
+- [`frontend/src/js/data/anyen-db.js`](audit-core-db-ui-tests.md#L16)
+- [Vượt rào khóa hóa đơn đã chốt khi truyền cùng trạng thái](audit-core-db-ui-tests.md#L17)
+- [Lệch trạng thái Voucher & Điểm thưởng khi sửa món hoặc đơn 0đ](audit-core-db-ui-tests.md#L18)
+- [Mất kiểm tra trùng lịch qua nửa đêm & sai lệch `today` ở trạng thái bàn](audit-core-db-ui-tests.md#L22)
+- [Lỗi logic trong `createReservation`](audit-core-db-ui-tests.md#L25)
+- [Lỗi runtime tiềm ẩn trên môi trường thực tế & dữ liệu biên](audit-core-db-ui-tests.md#L29)
+- [Sai lệch phân quyền mặc định (`getRoleGroup`, `L701-L707`)](audit-core-db-ui-tests.md#L34)
+- [`frontend/src/js/ui/anyen-ui.js`](audit-core-db-ui-tests.md#L36)
+- [Phụ thuộc ngầm `AnyenDB` không kiểm tra](audit-core-db-ui-tests.md#L37)
+- [Trạng thái màu nhập nhằng trên UI](audit-core-db-ui-tests.md#L38)
+- [Lỗi biên trong `openConfirmDialog`](audit-core-db-ui-tests.md#L39)
+- [Không đồng bộ theme sáng trên viền Toast](audit-core-db-ui-tests.md#L42)
+- [`tests/check-reservations.cjs`](audit-core-db-ui-tests.md#L44)
+- [Kiểm tra trên instance bộ nhớ cũ sau khi reload](audit-core-db-ui-tests.md#L45)
+- [Giả lập Web Storage & Browser Context chưa sát thực tế](audit-core-db-ui-tests.md#L46)
+- [Bypass luồng đăng nhập & phụ thuộc vị trí mảng cứng](audit-core-db-ui-tests.md#L49)
+- [`frontend/src/js/data/anyen-db.js`](audit-core-db-ui-tests.md#L55)
+- [Vá schema ngầm & lệch pha với `ENTITIES`](audit-core-db-ui-tests.md#L56)
+- [Migration vá cứng theo ID seed](audit-core-db-ui-tests.md#L57)
+- [Hàm "ôm đồm" (God functions) & phá vỡ đóng gói tầng dữ liệu](audit-core-db-ui-tests.md#L58)
+- [Phong cách và hợp đồng trả về thiếu nhất quán](audit-core-db-ui-tests.md#L61)
+- [`frontend/src/js/ui/anyen-ui.js`](audit-core-db-ui-tests.md#L63)
+- [Thao tác chuỗi SVG cứng](audit-core-db-ui-tests.md#L64)
+- [Phân loại icon món ăn dựa vào chuỗi tiếng Việt](audit-core-db-ui-tests.md#L65)
+- [Lặp markup thanh điều hướng](audit-core-db-ui-tests.md#L66)
+- [Gắn sự kiện thủ công & phụ thuộc chặt class dark-theme](audit-core-db-ui-tests.md#L67)
+- [`tests/check-reservations.cjs`](audit-core-db-ui-tests.md#L69)
+- [Gom quá nhiều trách nhiệm vào 4 test case lớn](audit-core-db-ui-tests.md#L70)
+- [Code nối sau chắp vá](audit-core-db-ui-tests.md#L71)
+- [`frontend/src/js/data/anyen-db.js`](audit-core-db-ui-tests.md#L77)
+- [Tham số & biến không sử dụng](audit-core-db-ui-tests.md#L78)
+- [Nhánh điều kiện chết & thao tác lặp thừa](audit-core-db-ui-tests.md#L82)
+- [Export chưa có caller ngoài trong toàn bộ frontend đã kiểm tra](audit-core-db-ui-tests.md#L86)
+- [`frontend/src/js/ui/anyen-ui.js`](audit-core-db-ui-tests.md#L88)
+- [/19 icon trong `ICONS` không được sử dụng ở bất kỳ trang/module frontend nào đã kiểm tra](audit-core-db-ui-tests.md#L89)
+- [Hàm bọc trùng lặp](audit-core-db-ui-tests.md#L90)
+- [`tests/check-reservations.cjs`](audit-core-db-ui-tests.md#L92)
+- [Context thừa trong VM](audit-core-db-ui-tests.md#L93)
+- [Assertion trùng lặp trên 2 instance lệch nhau](audit-core-db-ui-tests.md#L94)
+- [`frontend/src/js/data/anyen-db.js`](audit-core-db-ui-tests.md#L100)
+- [Thiếu `try/catch` cho `localStorage` ở nhóm hàm Session Auth](audit-core-db-ui-tests.md#L101)
+- [Nuốt lỗi `saveDB()` im lặng](audit-core-db-ui-tests.md#L102)
+- [Thiếu kiểm tra đầu vào & tính năng nghiệp vụ thiết yếu](audit-core-db-ui-tests.md#L103)
+- [`frontend/src/js/ui/anyen-ui.js`](audit-core-db-ui-tests.md#L110)
+- [Thiếu Accessibility (a11y) và điều khiển bàn phím](audit-core-db-ui-tests.md#L111)
+- [Thiếu phòng vệ đầu vào & cơ chế kiểm soát hiển thị](audit-core-db-ui-tests.md#L114)
+- [`tests/check-reservations.cjs`](audit-core-db-ui-tests.md#L116)
+- [Thiếu kiểm thử cho các luồng quan trọng nhất của hệ thống](audit-core-db-ui-tests.md#L117)
+- [Bảo mật (Security)](audit-core-db-ui-tests.md#L128)
+- [Nghiêm trọng Lưu và đối chiếu mật khẩu dạng plain-text (`anyen-db.js` `L756`, `L816`)](audit-core-db-ui-tests.md#L129)
+- [Nghiêm trọng Lỗ hổng leo thang đặc quyền ở `getRoleGroup` (`anyen-db.js` `L706`) & Bypass RBAC](audit-core-db-ui-tests.md#L130)
+- [Cần cải thiện IDOR khi hủy đơn / gọi món tại bàn chỉ xác thực bằng SĐT (`anyen-db.js` `L1097-L1104`, `L1557-L1578`)](audit-core-db-ui-tests.md#L134)
+- [Cần cải thiện `renderDishVisual` cho phép mọi `data:` URL (`anyen-ui.js` `L95`)](audit-core-db-ui-tests.md#L135)
+- [Tối ưu thêm `tests/check-reservations.cjs`](audit-core-db-ui-tests.md#L136)
+- [Hiệu năng (Performance)](audit-core-db-ui-tests.md#L138)
+- [Truy vấn tuyến tính lặp lồng nhau `O(B * I)` trong `anyen-db.js`](audit-core-db-ui-tests.md#L139)
+- [Ghi `localStorage` dư thừa](audit-core-db-ui-tests.md#L140)
+- [Render DOM & biên dịch lại VM](audit-core-db-ui-tests.md#L141)
+- [Thứ tự ưu tiên sửa lỗi](audit-core-db-ui-tests.md#L147)
+- [Code mẫu đề xuất tái cấu trúc](audit-core-db-ui-tests.md#L168)
+
+### audit-pages-and-media
+
+- [Đối chiếu chéo](audit-pages-and-media.md#L5)
+- [`frontend/src/js/pages/admin.js` & `admin.html`](audit-pages-and-media.md#L17)
+- [Vượt rào khóa hóa đơn đã thanh toán / đã hủy ngay trong `handleEntityFormSubmit` (`admin.js` `L1652-L1702`)](audit-pages-and-media.md#L18)
+- [Sửa `HOA_DON` đã chốt](audit-pages-and-media.md#L19)
+- [Sai lệch tính điểm thưởng khi đổi sang `'Đã thanh toán'` qua Form CRUD](audit-pages-and-media.md#L20)
+- [Sửa/xóa gián tiếp `CHI_TIET_HOA_DON` của hóa đơn đã chốt](audit-pages-and-media.md#L21)
+- [Lệch pha giữa Sơ đồ Bàn (`admin.js` `L274-L298`) và Tầng dữ liệu (`anyen-db.js` `L1046-L1067`)](audit-pages-and-media.md#L22)
+- [Progress Stepper thiếu bước `'Đã xác nhận'` (`admin.js` `L553`, `L609-L619`)](audit-pages-and-media.md#L24)
+- [Đứt gãy tính năng quản lý Voucher giữa CRUD và Drawer (`admin.js` `L597-L767`, `L1680-L1683`)](audit-pages-and-media.md#L26)
+- [Lỗi đồng bộ & kiểm tra dữ liệu khi tạo/sửa](audit-pages-and-media.md#L28)
+- [`frontend/src/js/pages/booking.js` & `dat-ban.html`](audit-pages-and-media.md#L36)
+- [Lỗi nghiêm trọng ở luồng "Tra cứu lịch hẹn bằng số điện thoại" (`booking.js` `L606-L611`, `L635-L640`, `L694-L698`)](audit-pages-and-media.md#L37)
+- [Lỗi chọn bàn nhỏ hơn số khách & giỏ món bị tạm ngưng](audit-pages-and-media.md#L40)
+- [Lỗi xung đột ngày giờ hôm nay & hash route (`dat-ban.html` `L71-L84`, `booking.js` `L719-L735`, `L746`)](audit-pages-and-media.md#L43)
+- [`frontend/src/js/pages/login.js`](audit-pages-and-media.md#L49)
+- [Bỏ qua tham số `?next=` đối với Khách hàng (`login.js` `L1-L9`)](audit-pages-and-media.md#L50)
+- [Lỗi ở `copyRegisteredSql` (`login.js` `L131-L153`)](audit-pages-and-media.md#L51)
+- [Sai lệch ràng buộc SĐT giữa HTML và JS](audit-pages-and-media.md#L53)
+- [Thiếu đồng bộ đa tab](audit-pages-and-media.md#L54)
+- [`frontend/src/js/media/anyen-music.js`](audit-pages-and-media.md#L56)
+- [Kéo thả file nhạc khi trình phát đang thu gọn](audit-pages-and-media.md#L57)
+- [Lỗi cướp sự kiện click toàn trang sau `NotAllowedError`](audit-pages-and-media.md#L58)
+- [Rò rỉ `blob:` URL của ảnh bìa](audit-pages-and-media.md#L59)
+- [Lỗi kiểm tra biên trong Binary Tag Parsers](audit-pages-and-media.md#L60)
+- [Lỗi logic `prev()`, `next(true)` và lưu trạng thái theo index](audit-pages-and-media.md#L64)
+- [Lỗi kích thước Canvas khi container đang ẩn/hẹp](audit-pages-and-media.md#L68)
+- [`frontend/src/js/media/anyen-models.js`](audit-pages-and-media.md#L70)
+- [Không xử lý lỗi khi load `file-preview.js` trên `file://`](audit-pages-and-media.md#L71)
+- [Gán `src = undefined` nếu thiếu key trong `AnyenFileModels`](audit-pages-and-media.md#L72)
+- [Phụ thuộc vị trí đặt script](audit-pages-and-media.md#L73)
+- [`admin.js`, `booking.js`, `login.js`](audit-pages-and-media.md#L79)
+- [Phá vỡ đóng gói tầng dữ liệu ở `admin.js`](audit-pages-and-media.md#L80)
+- [Dựng HTML bằng nối chuỗi & inline `onclick="..."` tràn lan (`admin.js`, `booking.js`, `login.js`)](audit-pages-and-media.md#L81)
+- [Trùng lặp code (DRY violations)](audit-pages-and-media.md#L82)
+- [Trộn lẫn thuật ngữ kỹ thuật vào giao diện công khai (`login.js` `L131-L153`, `login.html` `L164-L168`)](audit-pages-and-media.md#L86)
+- [Hardcode cấu hình giao diện & CSS trong `admin.js`](audit-pages-and-media.md#L87)
+- [`anyen-music.js` & `anyen-models.js`](audit-pages-and-media.md#L89)
+- [File `anyen-music.js` quá lớn (1651 dòng) gộp đa trách nhiệm](audit-pages-and-media.md#L90)
+- [Biến tối nghĩa kiểu code-golf (`anyen-music.js`)](audit-pages-and-media.md#L91)
+- [Hardcode bài fallback trùng lặp (`anyen-music.js` `L1584-L1593`)](audit-pages-and-media.md#L92)
+- [Bundle 3.27MB base64 cho `file://` (`anyen-models.js` + `assets/models/file-preview.js`)](audit-pages-and-media.md#L93)
+- [`admin.js` & `admin.html`](audit-pages-and-media.md#L99)
+- [Biến lấy dữ liệu thừa không sử dụng](audit-pages-and-media.md#L100)
+- [Ghi `localStorage` trùng lặp (`admin.js` `L1732-L1748`)](audit-pages-and-media.md#L103)
+- [Nhánh điều kiện không thể đạt từ UI](audit-pages-and-media.md#L104)
+- [`booking.js` & `dat-ban.html`](audit-pages-and-media.md#L107)
+- [Hàm trùng lặp 100%](audit-pages-and-media.md#L108)
+- [Nhánh thông báo voucher không đạt ngưỡng gần như chết](audit-pages-and-media.md#L109)
+- [Tham số thừa ở `AnyenDB.pickAvailableTable(slot.guests, null, ...)`](audit-pages-and-media.md#L110)
+- [`login.js`](audit-pages-and-media.md#L112)
+- [`anyen-music.js` & `anyen-models.js`](audit-pages-and-media.md#L115)
+- [Hằng số, tham số và phương thức chết trong `MusCore` (`anyen-music.js`)](audit-pages-and-media.md#L116)
+- [Dọn ripple dư thừa](audit-pages-and-media.md#L121)
+- [`admin.js` & `admin.html`](audit-pages-and-media.md#L127)
+- [`booking.js` & `dat-ban.html`](audit-pages-and-media.md#L133)
+- [`login.js`](audit-pages-and-media.md#L139)
+- [`anyen-music.js` & `anyen-models.js`](audit-pages-and-media.md#L143)
+- [`anyen-music.js`](audit-pages-and-media.md#L144)
+- [`anyen-models.js`](audit-pages-and-media.md#L145)
+- [Bảo mật (Security)](audit-pages-and-media.md#L151)
+- [Nghiêm trọng Lộ mật khẩu & dữ liệu nhạy cảm trên DOM / Clipboard / Console (`admin.js` `L99-L100`, `login.js` `L131-L160`, `login.html`](audit-pages-and-media.md#L152)
+- [Nghiêm trọng Bỏ qua khóa hóa đơn đã chốt & RBAC từ Form CRUD (`admin.js` `L1652-L1702`)](audit-pages-and-media.md#L155)
+- [Cần cải thiện Lỗi thoát HTML chưa đồng nhất (`admin.js` `L1304`, `booking.js`)](audit-pages-and-media.md#L156)
+- [Cần cải thiện `parseFLAC` trong `anyen-music.js`](audit-pages-and-media.md#L157)
+- [Cần cải thiện Xác thực khách tại bàn không cần `ma_dat_ban` (`booking.js` `L172-L249`)](audit-pages-and-media.md#L158)
+- [Hiệu năng (Performance)](audit-pages-and-media.md#L160)
+- [Nghiêm trọng Vòng lặp `requestAnimationFrame` chạy mãi mãi & tính toán metaball per-pixel trên CPU (`anyen-music.js` `L230-L316`, `L153](audit-pages-and-media.md#L161)
+- [Cần cải thiện Nạp & giữ nguyên 3.27 MB base64 trên RAM (`anyen-models.js` + `assets/models/file-preview.js`)](audit-pages-and-media.md#L164)
+- [Cần cải thiện Truy vấn lặp `O(N * M)` & Re-render toàn bộ DOM khi gõ tìm kiếm / chọn món (`admin.js`, `booking.js`, `anyen-music.js`)](audit-pages-and-media.md#L165)
+- [Thứ tự ưu tiên sửa lỗi](audit-pages-and-media.md#L173)
+- [Khóa tuyệt đối `HOA_DON` & `CHI_TIET_HOA_DON` đã chốt trong `admin.js`](audit-pages-and-media.md#L176)
+- [Sửa luồng tra cứu lịch hẹn không đăng nhập ở `booking.js`](audit-pages-and-media.md#L177)
+- [Gỡ bỏ công cụ xuất SQL & lộ mật khẩu trên `login.js` / `login.html`](audit-pages-and-media.md#L178)
+- [Dừng `requestAnimationFrame` khi rảnh & kiểm tra MIME ảnh ở `anyen-music.js`](audit-pages-and-media.md#L179)
+- [Đồng bộ Drawer & Sơ đồ bàn (`admin.js`)](audit-pages-and-media.md#L182)
+- [Hoàn thiện kiểm tra ngày giờ, sức chứa & giỏ món ở `booking.js` / `dat-ban.html`](audit-pages-and-media.md#L183)
+- [Sửa lỗi `blob:` leak & kéo thả dock ở `anyen-music.js`](audit-pages-and-media.md#L184)
+- [Thêm `script.onerror` & giải phóng RAM ở `anyen-models.js`](audit-pages-and-media.md#L185)
+- [Dọn code thừa & tối ưu DOM (`admin.js`, `booking.js`, `anyen-music.js`)](audit-pages-and-media.md#L188)
+- [Tách module `anyen-music.js`](audit-pages-and-media.md#L189)
+- [Chuẩn hóa đóng modal bằng `Escape` / click backdrop](audit-pages-and-media.md#L190)
+- [Code mẫu đề xuất tái cấu trúc cho các phần tệ nhất](audit-pages-and-media.md#L194)
+
+### audit-backend-and-summary
+
+- [Lỗi & Sai sót (Bugs & Edge Cases)](audit-backend-and-summary.md#L22)
+- [Thiếu kiểm tra `null` khi đọc tài nguyên tĩnh](audit-backend-and-summary.md#L25)
+- [Thiếu xử lý `args0` không hợp lệ & phương thức `HEAD`](audit-backend-and-summary.md#L26)
+- [Regex UUID ở route `GET /api/receipts/...` và `POST /api/staff/confirm/...` chưa chuẩn](audit-backend-and-summary.md#L29)
+- [Phân tích body `fields()` bỏ sót trường hợp biên](audit-backend-and-summary.md#L32)
+- [Thiếu kiểm tra CSRF header cho các HTTP method ghi khác `POST` & thiếu catch lỗi không lường trước](audit-backend-and-summary.md#L35)
+- [Xác nhận được cả đơn đã trôi qua quá khứ](audit-backend-and-summary.md#L37)
+- [Không tương thích định dạng giờ `HH:mm:ss`](audit-backend-and-summary.md#L40)
+- [Chuẩn hóa SĐT vẫn chấp nhận số không thực tế & kén ký tự trắng](audit-backend-and-summary.md#L41)
+- [Tách rời hoàn toàn với hệ thống 11 bảng & quy tắc kinh doanh của `AnyenDB`](audit-backend-and-summary.md#L44)
+- [Mất toàn bộ dữ liệu khi restart & nguy cơ phình bộ nhớ (`ReservationRepository.java` `L8`, `L11-L19`)](audit-backend-and-summary.md#L48)
+- [Mô hình `Reservation` chỉ có `boolean confirmed` (`Reservation.java` `L7-L10`)](audit-backend-and-summary.md#L49)
+- [Xuất JSON lỗi với `NaN` / `Infinity` & NPE khi Map key `null`](audit-backend-and-summary.md#L52)
+- [Không kiểm tra điều kiện an toàn cho vòng đời tiến trình con](audit-backend-and-summary.md#L58)
+- [Bỏ sót kiểm tra nhiều nhánh & mã lỗi quan trọng](audit-backend-and-summary.md#L61)
+- [Code chắp vá & Nợ kỹ thuật (Hacky Code & Tech Debt)](audit-backend-and-summary.md#L65)
+- [`Server.java`](audit-backend-and-summary.md#L67)
+- [`ReservationController.java`](audit-backend-and-summary.md#L68)
+- [`ReservationService.java`](audit-backend-and-summary.md#L69)
+- [`Json.java`](audit-backend-and-summary.md#L70)
+- [`tests/backend-reservations.cjs`](audit-backend-and-summary.md#L71)
+- [Code thừa (Dead & Redundant Code)](audit-backend-and-summary.md#L75)
+- [`tests/backend-reservations.cjs`](audit-backend-and-summary.md#L77)
+- [`backend/pom.xml`](audit-backend-and-summary.md#L78)
+- [`ReservationController.java`](audit-backend-and-summary.md#L79)
+- [Thành phần còn thiếu (Missing Pieces)](audit-backend-and-summary.md#L83)
+- [Chức năng nghiệp vụ cốt lõi bị thiếu trên Backend Java](audit-backend-and-summary.md#L85)
+- [Kiểm thử còn thiếu trong `tests/backend-reservations.cjs`](audit-backend-and-summary.md#L90)
+- [Bảo mật & Hiệu năng (Security & Performance)](audit-backend-and-summary.md#L95)
+- [Cần cải thiện `Server.java`](audit-backend-and-summary.md#L98)
+- [Cần cải thiện Lộ toàn bộ SĐT khách hàng ở API nhân viên & không có cơ chế hủy/thu hồi `X-Staff-Key`](audit-backend-and-summary.md#L99)
+- [Tối ưu thêm Kiểm tra chống XSS ở `backend/src/main/resources/web/`](audit-backend-and-summary.md#L100)
+- [Cần cải thiện Khóa đồng bộ thô (`synchronized`) & quét tuyến tính `O(N)` trong `ReservationRepository`](audit-backend-and-summary.md#L103)
+- [Tối ưu thêm `Server.java`](audit-backend-and-summary.md#L104)
+- [Đề xuất tái cấu trúc cho Backend & `backend-reservations.cjs`](audit-backend-and-summary.md#L108)
+
+### ke-hoach-tai-cau-truc
+
+- [Các file "phình to" (God files) ôm đồm quá nhiều trách nhiệm](ke-hoach-tai-cau-truc.md#L15)
+- [Đặt sai vị trí, cấu hình lệch & đặt tên thiếu nhất quán](ke-hoach-tai-cau-truc.md#L26)
+- [Hai UI trùng đường dẫn logic giữa static frontend và Java backend](ke-hoach-tai-cau-truc.md#L28)
+- [Phân cấp thư mục `frontend/src/js/pages/` không đồng đều](ke-hoach-tai-cau-truc.md#L29)
+- [Đặt tên lẫn lộn quy ước & ngôn ngữ](ke-hoach-tai-cau-truc.md#L30)
+- [Tệp nhạc chứa khoảng trắng & viết hoa](ke-hoach-tai-cau-truc.md#L35)
+- [Cấu hình IDE chưa khớp cấu trúc đa module](ke-hoach-tai-cau-truc.md#L36)
+- [File rác, file tạm, trùng lặp & code không còn tham chiếu](ke-hoach-tai-cau-truc.md#L38)
+- [File biên dịch/IDE cục bộ](ke-hoach-tai-cau-truc.md#L40)
+- [Thư mục rỗng](ke-hoach-tai-cau-truc.md#L41)
+- [Cấu hình build bị bỏ ngỏ](ke-hoach-tai-cau-truc.md#L42)
+- [Chuyển hướng cũ & ghi chú lạc hậu](ke-hoach-tai-cau-truc.md#L43)
+- [Code chết & CSS chồng đè](ke-hoach-tai-cau-truc.md#L44)
+- [Logic trùng lặp](ke-hoach-tai-cau-truc.md#L48)
+- [Trạng thái Git chưa chốt](ke-hoach-tai-cau-truc.md#L51)
+- [Vai trò các thư mục chính](ke-hoach-tai-cau-truc.md#L156)
+- [`frontend/src/styles/`](ke-hoach-tai-cau-truc.md#L157)
+- [`frontend/src/js/core/`](ke-hoach-tai-cau-truc.md#L158)
+- [`frontend/src/js/data/`](ke-hoach-tai-cau-truc.md#L159)
+- [`frontend/src/js/ui/` & `frontend/src/js/features/`](ke-hoach-tai-cau-truc.md#L160)
+- [`frontend/src/js/pages/`](ke-hoach-tai-cau-truc.md#L161)
+- [`backend/`](ke-hoach-tai-cau-truc.md#L162)
+- [File cần tách nhỏ](ke-hoach-tai-cau-truc.md#L168)
+- [`frontend/src/js/pages/admin.js` (1.792 dòng)](ke-hoach-tai-cau-truc.md#L169)
+- [`frontend/src/js/data/anyen-db.js` (1.759 dòng)](ke-hoach-tai-cau-truc.md#L171)
+- [`frontend/src/js/media/anyen-music.js` (1.651 dòng)](ke-hoach-tai-cau-truc.md#L172)
+- [`frontend/src/js/pages/booking.js` (787 dòng)](ke-hoach-tai-cau-truc.md#L174)
+- [`frontend/src/js/ui/anyen-ui.js` (285 dòng)](ke-hoach-tai-cau-truc.md#L176)
+- [`frontend/src/css/home.css` & `frontend/src/css/daylight.css`](ke-hoach-tai-cau-truc.md#L177)
+- [File cần di chuyển / đổi tên chuẩn hóa](ke-hoach-tai-cau-truc.md#L179)
+- [File có thể xóa bỏ, gộp chung hoặc dọn dẹp](ke-hoach-tai-cau-truc.md#L189)
+- [Xóa khỏi đĩa / dọn cache](ke-hoach-tai-cau-truc.md#L191)
+- [Gộp / bỏ lớp đè CSS thừa](ke-hoach-tai-cau-truc.md#L195)
+- [Cần quyết định giữ hay xóa (hỏi xác nhận)](ke-hoach-tai-cau-truc.md#L197)
+- [Thứ tự `<script>` & `<link>` trong 4 file HTML (`index.html`, `dat-ban.html`, `login.html`, `admin.html`) và tương thích `file://`](ke-hoach-tai-cau-truc.md#L209)
+- [Inline event handlers (`onclick`, `onsubmit`, `onchange`, `oninput`) trong HTML và template string JS](ke-hoach-tai-cau-truc.md#L212)
+- [Script kiểm thử, build CSS & công cụ dòng lệnh](ke-hoach-tai-cau-truc.md#L214)
+- [Đường dẫn tĩnh, route liên trang & backend Java](ke-hoach-tai-cau-truc.md#L219)
+- [Khóa lưu trữ trình duyệt & quy tắc bất biến](ke-hoach-tai-cau-truc.md#L223)
+- [Kiến trúc tải module JS](ke-hoach-tai-cau-truc.md#L231)
+- [Phạm vi thực thi](ke-hoach-tai-cau-truc.md#L232)
+
+### bao-cao-kiem-tra-code
+
+- Lỗi đặt trùng qua giao thừa thuộc DB4. Ca kiểm thử đặt cùng bàn lúc 00:15 và 01:29 bị từ chối, 01:30 được chấp nhận.
+- ID 6 dùng lại thuộc DB2/DB6. Kiểm thử xóa tài khoản mẫu, đăng ký hội viên rồi nạp lại snapshot cũ. Hội viên xuất hiện trong danh sách xuất của quản trị viên.
+
+### ket-qua-ra-soat-2026-12-02
+
+- Mục 1–3 ghi nhận mốc khôi phục, sửa nghiệp vụ và tách mã đã có từ phiên trước. Kiểm thử lại migration, ví hội viên, lịch sử, cửa sổ giữ bàn, quyền và thứ tự script.
+- Mục 4 thuộc ARC. Frontend dùng localStorage, backend thử nghiệm dùng RAM. ERD 11 thực thể là cơ sở đối chiếu. Tích hợp SQL cần phê duyệt riêng.
+
+## Kết quả xác minh ngày 03/12/2026
+
+| Hạng mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| DB1, DB4 | Hoàn thành và đã kiểm thử | Kiểm tra snapshot hỏng, quota, hai tab, ngày giao thừa, sức chứa và lịch cách nhau đúng 120 phút. Đồng bộ trạng thái bàn trước lần ghi seed đầu tiên. |
+| DB2, DB3 | Hoàn thành và đã kiểm thử | Đăng nhập bằng mật khẩu, loại seed khỏi SQL. Chỉ ADMIN được sao chép từ cổng quản trị. Kiểm tra quyền khách/nhân viên/hội viên và tính bất biến của phiếu đã chốt. |
+| DB5, DB6 | Hoàn thành và đã kiểm thử | Đổi, áp, trả và tiêu voucher, giữ lịch sử sau migration, tra cứu từng phiếu khi nhiều người có chung SĐT. Thanh toán hóa đơn 0 đồng hai lần giữ nguyên điểm. |
+| J1, J2 | Hoàn thành và đã kiểm thử | Biên dịch Java 21 và chạy qua HTTP thật. Kiểm tra HEAD, header, loại nội dung 415, giới hạn 413, SĐT toàn số 0, UUID, xác nhận, giờ có giây và cạnh tranh trên cùng bàn. |
+| UI1–UI4, M1–M3 | Đang thực hiện | Đã cập nhật phân trang, debounce, focus, modal, tra cứu, xác nhận/voucher, parser, bộ nạp GLB và bộ phát nhạc. Ca tự động kiểm tra parser và các tệp script. |
+| REF | Đang thực hiện | Đã tách schema, seed, auth, voucher, bàn, các màn hình quản trị, đặt bàn, trang chủ, âm thanh, mô hình và CSS. Các callback inline, một phần CSS đè và facade dữ liệu vẫn còn. |
+| QA | Hoàn thành và đã kiểm thử | 12/12 ca trong tests/check-reservations.cjs và tests/backend-reservations.cjs. Bộ Java dùng tiến trình thật và cổng tạm. |
+
+## Quyết định và công việc còn mở
+
+- Đã nhận và thực hiện hai quyết định của chủ dự án ngày 03/12. Xuất SQL chỉ dành cho quản trị viên. Hóa đơn 0 đồng được cộng 0 điểm.
+- Cần người dùng phê duyệt (ARC). Chọn cơ chế xác thực máy chủ, lưu bền và ánh xạ các trường mở rộng trước khi kết nối Java với cơ sở dữ liệu. Mô hình hiện tại và SQL mẫu được giữ nguyên.
+- Cần người dùng phê duyệt (DEL). Xóa cache, tài sản, chuyển hướng cũ, icon và chức năng thử nghiệm là những đề xuất có điều kiện.
+- Chưa thực hiện. Xác định chính sách giờ mở cửa, thời hạn lưu phiếu và cách thu hồi khóa nhân viên trước khi bật các giới hạn này cho người dùng.
+- Đang thực hiện. Các dòng theo nhóm chỉ phản ánh hành vi có bằng chứng nêu trên. Kiểm tra tương phản toàn bộ giao diện, thao tác cảm ứng trên thiết bị thật, cùng mọi tổ hợp tệp âm thanh hỏng vẫn chưa có kết quả.

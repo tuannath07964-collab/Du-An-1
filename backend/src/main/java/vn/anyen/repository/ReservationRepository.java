@@ -7,13 +7,17 @@ import java.util.*;
 public final class ReservationRepository {
     private final Map<UUID, Reservation> bookings = new LinkedHashMap<>();
 
+    private final Map<String, NavigableSet<java.time.LocalDateTime>> arrivals = new HashMap<>();
+
     // Check and insert under the same lock. Intervals touching at their ends are allowed.
     public synchronized boolean reserve(Reservation proposed, Duration duration) {
-        boolean occupied = bookings.values().stream().anyMatch(existing ->
-            existing.table().equals(proposed.table()) &&
-            existing.arrival().isBefore(proposed.arrival().plus(duration)) &&
-            proposed.arrival().isBefore(existing.arrival().plus(duration)));
-        if (occupied) return false;
+        var schedule = arrivals.computeIfAbsent(proposed.table(), ignored -> new TreeSet<>());
+        var arrival = proposed.arrival();
+        var previous = schedule.floor(arrival);
+        var next = schedule.ceiling(arrival);
+        if ((previous != null && arrival.isBefore(previous.plus(duration))) ||
+            (next != null && next.isBefore(arrival.plus(duration)))) return false;
+        schedule.add(arrival);
         bookings.put(proposed.receipt(), proposed);
         return true;
     }

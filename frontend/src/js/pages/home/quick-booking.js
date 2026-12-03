@@ -53,16 +53,16 @@
   }
 
   if (formEl) {
-    formEl.addEventListener('submit', function (e) {
+    formEl.addEventListener('submit', async function (e) {
       e.preventDefault();
       const submittedPhone = phoneEl ? phoneEl.value.trim() : '';
-      const res = AnyenDB.createReservation({
+      const res = await AnyenDB.withWriteLock(() => AnyenDB.createReservation({
         ngay_dat: dateEl ? dateEl.value : AnyenDB.formatDate(new Date()),
         gio_den: timeEl ? timeEl.value : '18:30',
         so_nguoi: peopleEl ? peopleEl.value : 4,
         so_dien_thoai: submittedPhone,
         ghi_chu: 'Đặt nhanh từ trang chủ index.html'
-      });
+      }));
       if (!res.ok) {
         if (resultEl) resultEl.textContent = res.error;
         return;

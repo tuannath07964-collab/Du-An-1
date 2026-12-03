@@ -21,7 +21,7 @@ public final class ReservationService {
     public LocalDateTime arrival(Map<String,String> fields) {
         try {
             String time = fields.getOrDefault("time","");
-            if (!time.matches("[0-9]{2}:[0-9]{2}")) throw new IllegalArgumentException("Giờ đến không hợp lệ.");
+            if (!time.matches("[0-9]{2}:[0-9]{2}(?::[0-9]{2})?")) throw new IllegalArgumentException("Giờ đến không hợp lệ.");
             return LocalDateTime.of(LocalDate.parse(fields.getOrDefault("date","")), LocalTime.parse(time));
         } catch (DateTimeParseException e) { throw new IllegalArgumentException("Ngày hoặc giờ không hợp lệ."); }
     }
@@ -37,8 +37,8 @@ public final class ReservationService {
         catch (NumberFormatException e) { throw new IllegalArgumentException("Số khách phải là số nguyên."); }
         if (guests < 1 || guests > table.capacity()) throw new IllegalArgumentException("Số khách vượt sức chứa hoặc chưa hợp lệ.");
         String name = fields.getOrDefault("name","").strip();
-        String phone = fields.getOrDefault("phone","").replaceAll("[ ()\\-.]","").replaceFirst("^\\+?84","0");
-        if (name.isBlank() || name.length()>100 || !phone.matches("0[0-9]{9}"))
+        String phone = fields.getOrDefault("phone","").replaceAll("[\\s()\\-.]","").replaceFirst("^\\+?84","0");
+        if (name.isBlank() || name.length()>100 || (!phone.matches("0[0-9]{9}") || phone.equals("0000000000")))
             throw new IllegalArgumentException("Kiểm tra họ tên và số điện thoại 10 chữ số.");
         var row = new Reservation(UUID.randomUUID(),table.code(),slot,guests,name,phone,false);
         if (!repository.reserve(row,STAY)) throw new IllegalStateException("Bàn vừa có người giữ trong khung giờ này. Hãy chọn bàn khác.");
@@ -46,16 +46,27 @@ public final class ReservationService {
     }
 
     public List<Map<String,Object>> availability(LocalDateTime slot) {
-        var rows = repository.list();
+        var occupied = new HashMap<String,String>();
+        var end = slot.plus(STAY);
+        for (var row : repository.list()) {
+            if (row.arrival().isBefore(end) && slot.isBefore(row.arrival().plus(STAY))) {
+                if (row.confirmed()) occupied.put(row.table(), "confirmed");
+                else occupied.putIfAbsent(row.table(), "pending");
+            }
+        }
         return TABLES.stream().map(t -> {
-            var conflicts = rows.stream().filter(r -> r.table().equals(t.code()) &&
-                r.arrival().isBefore(slot.plus(STAY)) && slot.isBefore(r.arrival().plus(STAY))).toList();
-            String status = conflicts.isEmpty() ? "free" : conflicts.stream().anyMatch(Reservation::confirmed) ? "confirmed" : "pending";
+            String status = occupied.getOrDefault(t.code(), "free");
             return Map.<String,Object>of("code",t.code(),"capacity",t.capacity(),"zone",t.zone(),"status",status);
         }).toList();
     }
     public List<Reservation> list() { return repository.list(); }
     public Reservation receipt(UUID id) { return repository.find(id); }
-    public Reservation confirm(UUID id) { return repository.confirm(id); }
+    public Reservation confirm(UUID id) {
+        var row = repository.find(id);
+        if (row == null || row.confirmed()) return row;
+        if (row.arrival().isBefore(LocalDateTime.now(ZONE).withSecond(0).withNano(0)))
+            throw new IllegalStateException("Giờ đến đã qua, không thể xác nhận phiếu.");
+        return repository.confirm(id);
+    }
 }
 

@@ -1,5 +1,10 @@
 # CHANGELOG - AnYen Reservation Concept
 
+## 03/12/2026
+
+- Chuyển xuất SQL hội viên vào Cổng điều hành và kiểm tra quyền quản trị trước khi sao chép. Hóa đơn 0 đồng giữ nguyên điểm.
+- Tách module dữ liệu, màn hình và media, sửa đồng bộ bàn và cập nhật kiểm thử frontend/Java. Chi tiết trong [sổ nhiệm vụ](docs/TASKS.md).
+
 Tất cả các thay đổi, nâng cấp và bản vá lỗi quan trọng của dự án sẽ được ghi lại tại tệp này.
 
 ---

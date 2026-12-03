@@ -28,8 +28,9 @@
 
   function icon(name, extraClass) {
     const svg = ICONS[name] || '';
-    if (!extraClass) return svg;
-    return svg.replace('class="w-4 h-4"', `class="${extraClass}"`).replace('class="w-3.5 h-3.5"', `class="${extraClass}"`);
+    const accessible = svg.replace('<svg ', '<svg aria-hidden="true" ');
+    if (!extraClass) return accessible;
+    return accessible.replace('class="w-4 h-4"', `class="${extraClass}"`).replace('class="w-3.5 h-3.5"', `class="${extraClass}"`);
   }
 
   function ensureToastContainer() {
@@ -37,6 +38,8 @@
     if (!box) {
       box = document.createElement('div');
       box.id = 'ay-toast-box';
+      box.setAttribute('role','status');
+      box.setAttribute('aria-live','polite');
       box.className = 'fixed top-5 right-5 z-[90] space-y-2.5 max-w-md w-[calc(100vw-2.5rem)] pointer-events-none';
       document.body.appendChild(box);
     }
@@ -44,6 +47,7 @@
   }
 
   function showToast(message, type) {
+    if (!document.body) return;
     const box = ensureToastContainer();
     const isErr = type === 'error';
     const isWarn = type === 'warn';
@@ -68,8 +72,8 @@
 
   function statusClass(status) {
     const colors = {
-      'Chờ xác nhận':'amber', 'Đã xác nhận':'rose', 'Đang phục vụ':'rose',
-      'Đã thanh toán':'emerald', 'Trống':'emerald'
+      'Chờ xác nhận':'amber', 'Đã xác nhận':'violet', 'Đang phục vụ':'rose',
+      'Đã hủy':'rose', 'Đã thanh toán':'emerald', 'Trống':'emerald'
     };
     return 'ay-badge-' + (colors[status] || 'slate');
   }
@@ -91,10 +95,11 @@
   }
 
   function renderDishVisual(dish, categoryName) {
+    dish = dish || {};
     const rawImg = String(dish.hinh_anh || '').trim();
-    const isRealUrl = /^(https?:\/\/|data:|assets\/|\.\/)/i.test(rawImg);
+    const isRealUrl = /^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,|assets\/|\.\/)/i.test(rawImg);
     if (isRealUrl) {
-      return `<img src="${AnyenDB.escapeHtml(rawImg)}" alt="${AnyenDB.escapeHtml(dish.ten_mon)}" class="w-full h-full object-cover" />`;
+      return `<img loading="lazy" decoding="async" src="${AnyenDB.escapeHtml(rawImg)}" alt="${AnyenDB.escapeHtml(dish.ten_mon)}" class="w-full h-full object-cover" />`;
     }
 
     const cat = String(categoryName || '').toLowerCase();
@@ -216,10 +221,16 @@
   }
 
   function openConfirmDialog(options) {
+    if (!options || !document.body) return;
+    if (document.getElementById('ay-confirm-modal')?.classList.contains('flex')) return;
+    const previous = document.activeElement;
     let modal = document.getElementById('ay-confirm-modal');
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'ay-confirm-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'ay-confirm-title');
       modal.className = 'fixed inset-0 z-[80] hidden bg-black/75 backdrop-blur-sm items-center justify-center p-4';
       modal.innerHTML = `
         <div class="ay-card-mint rounded-2xl w-full max-w-md overflow-hidden ay-animate-in">
@@ -258,19 +269,54 @@
     function close() {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      previous?.focus();
     }
 
-    document.getElementById('ay-confirm-cancel').onclick = close;
+    const cancel = document.getElementById('ay-confirm-cancel');
+    cancel.onclick = close;
+    modal.onclick = event => { if (event.target === modal) close(); };
+    modal.onkeydown = event => {
+      if (event.key === 'Escape') close();
+      if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === cancel ? okBtn : cancel).focus(); }
+    };
     okBtn.onclick = function () {
       close();
-      if (typeof options.onConfirm === 'function') options.onConfirm();
+      if (typeof options.onConfirm === 'function') AnyenDB.withWriteLock(options.onConfirm);
     };
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    cancel.focus();
+  }
+
+  function bindDialog(id, close) {
+    const dialog = document.getElementById(id);
+    if (!dialog) return;
+    dialog.setAttribute("role", "dialog"); dialog.setAttribute("aria-modal", "true");
+    const heading = dialog.querySelector("h2,h3");
+    if (heading) { heading.id ||= id + "-label"; dialog.setAttribute("aria-labelledby", heading.id); }
+    let previous;
+    const controls = () => Array.from(dialog.querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],textarea")).filter(el => el.getClientRects().length);
+    let visible = !dialog.classList.contains("hidden");
+    new MutationObserver(() => {
+      const opened = !dialog.classList.contains("hidden");
+      if (visible === opened) return;
+      visible = opened;
+      if (opened) { previous = document.activeElement; controls()[0]?.focus(); }
+      else previous?.focus();
+    }).observe(dialog, {attributes:true, attributeFilter:["class"]});
+    dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+    dialog.addEventListener("keydown", event => {
+      if (event.key === "Escape") { event.stopPropagation(); close(); }
+      if (event.key !== "Tab") return;
+      const buttons = controls(); const first = buttons[0], last = buttons.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    });
   }
 
   global.AnyenUI = {
+    bindDialog,
     icon: icon,
     showToast: showToast,
     statusClass,

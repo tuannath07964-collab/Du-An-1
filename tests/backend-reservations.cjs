@@ -8,7 +8,7 @@ const {once} = require('node:events');
 const {randomUUID} = require('node:crypto');
 const {createInterface} = require('node:readline');
 
-test('HTTP reservations, overlap across midnight, receipt ownership and staff confirmation',async t=>{
+test('HTTP reservations, overlap across midnight, receipt ownership and staff confirmation',async ()=>{
   const classes=mkdtempSync(join(tmpdir(),'anyen-test-'));
   const src=resolve(__dirname,'../backend/src/main/java');
   const jdk=tool=>process.env.JAVA_HOME?join(process.env.JAVA_HOME,'bin',tool):tool;
@@ -19,15 +19,39 @@ test('HTTP reservations, overlap across midnight, receipt ownership and staff co
     const key=randomUUID();
     child=spawn(jdk('java'),['-cp',classes+delimiter+resolve(src,'../resources'),'vn.anyen.Server','0'],{env:{...process.env,ANYEN_STAFF_KEY:key},stdio:['ignore','pipe','inherit']});
     const lines=createInterface({input:child.stdout});
-    const [ready]=await Promise.race([once(lines,'line'),once(child,'exit').then(()=>{throw Error('server exited');})]);
+    let startupTimer;
+    let ready;
+    try {
+      [ready] = await Promise.race([once(lines, 'line'), once(child, 'exit').then(() => { throw Error('server exited'); }),
+        new Promise((_, reject) => { startupTimer = setTimeout(() => reject(Error('Java startup timeout')), 15000); })]);
+    } finally { clearTimeout(startupTimer); lines.close(); }
     const port=Number(ready.split(':').pop());assert.ok(port);
     const base='http://127.0.0.1:'+port+'/api/';
     const post=(path,data,k)=>fetch(base+path,{method:'POST',headers:{'X-AnYen-Request':'1',...(k?{'X-Staff-Key':k}:{})},body:new URLSearchParams(data)});
+    const head = await fetch(base.replace('/api/', '/'), {method:'HEAD'});
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+    assert.equal(head.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await fetch(base+'reservations',{method:'POST'})).status,403);
+    assert.equal((await post('reservations',{name:'a'.repeat(4097)})).status,413);
+    assert.equal((await fetch(base+'tables?date=x&date=y')).status,400);
+    const wrongType = await fetch(base+'reservations',{method:'POST',headers:{'X-AnYen-Request':'1'},body:'plain text'});
+    assert.equal(wrongType.status,415);
     const reservation={date:'2099-06-10',time:'23:30',name:'Khách thử',phone:'+84901111222',guests:'4',table:'B01'};
     assert.equal((await post('reservations',{...reservation,guests:'5'})).status,400);
+    for (const invalid of [{name:''},{date:'1900-01-01'},{time:'25:00'},{phone:'123'},{phone:'0000000000'},{table:'missing'}]) {
+      assert.equal((await post('reservations',{...reservation,...invalid})).status,400);
+    }
     const attempts=await Promise.all([post('reservations',reservation),post('reservations',reservation)]);
     assert.deepEqual(attempts.map(r=>r.status).sort(),[201,409]);
     const row=await attempts.find(r=>r.status===201).json();
+    const pending = await (await fetch(base+'tables?date=2099-06-10&time=23:30:00')).json();
+    assert.equal(pending.find(table => table.code === 'B01').status, 'pending');
+    assert.equal((await fetch(base+'receipts/'+row.receipt.toUpperCase())).status,200);
+    const list = await (await fetch(base+'staff/reservations',{headers:{'X-Staff-Key':key}})).json();
+    assert.deepEqual(list.map(r=>r.receipt), [row.receipt]);
+    assert.equal((await post('staff/confirm/'+randomUUID(),{},key)).status,404);
+    assert.equal((await fetch(base+'receipts/not-a-uuid')).status,404);
     const next={...reservation,date:'2099-06-11'};
     assert.equal((await post('reservations',{...next,time:'01:29'})).status,409);
     assert.equal((await post('reservations',{...next,time:'01:30'})).status,201);

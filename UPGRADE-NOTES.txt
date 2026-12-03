@@ -12,7 +12,7 @@ AN YÊN — HƯỚNG DẪN NÂNG CẤP 28/11/2026
 [Changed] Tách CSS và JavaScript khỏi các trang HTML, tập trung mã giao diện trong `frontend/src/`. Chạy `node --test tests/check-reservations.cjs` từ thư mục gốc. Dữ liệu trình duyệt tiếp tục dùng các khóa hiện tại.
 
 
-Giao diện giấy gạo và xanh trà dùng bảng màu chung trong frontend/src/css/daylight.css. Nút chính màu xanh ngọc đậm; sắc cam, đỏ và xám phân biệt trạng thái bàn.
+Giao diện giấy gạo và xanh trà dùng bảng màu chung trong frontend/src/styles/daylight.css. Nút chính màu xanh ngọc đậm; sắc cam, đỏ và xám phân biệt trạng thái bàn.
 
 Ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại. Đặt bàn giữ một lượt, hủy đơn trả lại lượt, thanh toán dùng một lượt. Thanh tiến trình thu ngân hiển thị ba mốc; bước xác nhận giữ bàn vẫn được ghi trong nhật ký.
 
@@ -36,3 +36,5 @@ Khi nâng cấp, mỗi phiếu cũ được cấp mã tra cứu và sao chép t�
 6. Các bản HTML lịch sử và .blend1 đã được nén vào archive/checkpoints.tar.xz. Kiểm tra SHA-256 từng tệp trước và sau khi đóng gói. Lịch sử Git trước thay đổi vẫn còn.
 
 Chi tiết từng phát hiện và phạm vi kiểm thử nằm trong docs/bao-cao-kiem-tra-code.md.
+
+03/12/2026 — Giữ khóa dữ liệu cũ. Hội viên có mật khẩu cũ được nâng cấp sau lần đăng nhập hợp lệ. Công cụ xuất chỉ nhận mật khẩu đã băm và chỉ có ở Cổng điều hành dành cho quản trị viên. Không chạy SQL khi nâng cấp.

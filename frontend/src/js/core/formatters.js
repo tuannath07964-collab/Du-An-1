@@ -19,7 +19,7 @@
 
   function normalizeTime(val) {
     if (!val) return '';
-    const str = String(val).trim();
+    const str = String(val).trim().replace(/^(\d):/, '0$1:');
     return str.length === 5 ? `${str}:00` : str;
   }
 
