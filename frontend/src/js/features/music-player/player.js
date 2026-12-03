@@ -280,20 +280,24 @@
       cover: null,
       coverP: null,
     });
-    function probe(t) {
-      try {
-        const u = URL.createObjectURL(t.blob),
-          a = new Audio();
-        a.preload = "metadata";
-        a.onloadedmetadata = () => {
-          t.duration = a.duration;
-          URL.revokeObjectURL(u);
-          renderList();
-          if (tracks[cur] === t) durEl.textContent = fmt(t.duration);
+    function readDuration(blob) {
+      return new Promise(resolve => {
+        const sample = new Audio();
+        const url = URL.createObjectURL(blob);
+        const finish = duration => {
+          clearTimeout(timeout);
+          sample.onloadeddata = sample.onerror = null;
+          sample.removeAttribute("src");
+          sample.load();
+          URL.revokeObjectURL(url);
+          resolve(duration);
         };
-        a.onerror = () => URL.revokeObjectURL(u);
-        a.src = u;
-      } catch (e) {}
+        const timeout = setTimeout(() => finish(0), 10000);
+        sample.preload = "auto";
+        sample.onloadeddata = () => finish(Number.isFinite(sample.duration) ? sample.duration : 0);
+        sample.onerror = () => finish(0);
+        sample.src = url;
+      });
     }
     function renderList(anim) {
       countEl.textContent = tracks.length;
@@ -598,7 +602,7 @@
       say("Đã xóa nhạc tự thêm");
     }
     const OKEXT = /\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|wma|mp4)$/i;
-    function addFiles(files) {
+    async function addFiles(files) {
       const arr = [].slice
         .call(files || [])
         .filter(
@@ -609,16 +613,12 @@
         say("Hãy chọn file nhạc (mp3, m4a, wav, flac, ogg…)");
         return;
       }
-      let added = 0,
-        first = -1,
-        ord = tracks.length
-          ? Math.max.apply(
-              null,
-              tracks.map((t) => t.order),
-            ) + 1
-          : 0;
-      arr.forEach((f) => {
-        if (tracks.some((t) => t.name === f.name && t.size === f.size)) return;
+      let added = 0, rejected = 0, firstTrack;
+      for (const f of arr) {
+        if (tracks.some(t => t.name === f.name && t.size === f.size)) continue;
+        const duration = f.size ? await readDuration(f).catch(() => 0) : 0;
+        if (!duration) { rejected++; continue; }
+        if (tracks.some(t => t.name === f.name && t.size === f.size)) continue;
         const rec = {
             id:
               "t" +
@@ -627,23 +627,23 @@
             name: f.name,
             size: f.size,
             type: f.type,
-            order: ord++,
+            duration,
+            order: tracks.reduce((max, track) => Math.max(max, track.order || 0), 0) + 1,
             blob: f,
           },
           t = mk(rec);
         tracks.push(t);
-        if (first < 0) first = tracks.length - 1;
+        if (!firstTrack) firstTrack = t;
         added++;
         DB.put(rec).catch(persistFail);
-        probe(t);
-      });
+      }
       if (!added) {
-        say("Những bài này đã có trong danh sách");
+        say(rejected ? "Trình duyệt không đọc được tệp âm thanh." : "Những bài này đã có trong danh sách");
         return;
       }
       say("Đã thêm " + added + " bài");
       renderList(true);
-      if (cur < 0) load(first, true);
+      if (cur < 0 && tracks.includes(firstTrack)) load(tracks.indexOf(firstTrack), true);
     }
     /* ---------- playlist panel (collapsed by default) ---------- */
     function setPanel(v) {
@@ -723,24 +723,36 @@
     bPlay.addEventListener("click", toggle);
     bPrev.addEventListener("click", prev);
     bNext.addEventListener("click", () => next(false));
+    function renderPlaybackSettings() {
+      bShuf.setAttribute("aria-pressed", String(shuffle));
+      bShuf.setAttribute("aria-label", shuffle ? "Trộn bài: bật" : "Trộn bài: tắt");
+      bRep.dataset.mode = repeat;
+      bRep.setAttribute("aria-pressed", String(Boolean(repeat)));
+      bRep.setAttribute("aria-label", "Lặp lại: " + ["tắt", "cả danh sách", "một bài"][repeat]);
+    }
     bShuf.addEventListener("click", () => {
       shuffle = !shuffle;
-      bShuf.setAttribute("aria-pressed", shuffle ? "true" : "false");
-      bShuf.setAttribute(
-        "aria-label",
-        shuffle ? "Trộn bài: bật" : "Trộn bài: tắt",
-      );
       LS.set("anyen.shuf", shuffle);
-      say(shuffle ? "Trộn bài: bật" : "Trộn bài: tắt");
+      renderPlaybackSettings();
+      say(bShuf.getAttribute("aria-label"));
     });
     bRep.addEventListener("click", () => {
       repeat = (repeat + 1) % 3;
-      bRep.dataset.mode = repeat;
-      bRep.setAttribute("aria-pressed", repeat ? "true" : "false");
-      const l = ["tắt", "cả danh sách", "một bài"][repeat];
-      bRep.setAttribute("aria-label", "Lặp lại: " + l);
       LS.set("anyen.rep", repeat);
-      say("Lặp lại: " + l);
+      renderPlaybackSettings();
+      say(bRep.getAttribute("aria-label"));
+    });
+    window.addEventListener("storage", event => {
+      if (!event.key || event.key === "anyen.vol") {
+        volume = clamp(Number(LS.get("anyen.vol", 0.8)), 0, 1);
+        applyVolume();
+      }
+      if (!event.key || ["anyen.shuf", "anyen.rep"].includes(event.key)) {
+        shuffle = LS.get("anyen.shuf", false) === true;
+        const mode = LS.get("anyen.rep", 0);
+        repeat = [0, 1, 2].includes(mode) ? mode : 0;
+        renderPlaybackSettings();
+      }
     });
     fileIn.addEventListener("change", () => {
       addFiles(fileIn.files);
@@ -974,13 +986,7 @@
     document.addEventListener("visibilitychange", queueFrame);
     queueFrame();
     /* ---------- start-up ---------- */
-    bShuf.setAttribute("aria-pressed", shuffle ? "true" : "false");
-    bShuf.setAttribute(
-      "aria-label",
-      shuffle ? "Trộn bài: bật" : "Trộn bài: tắt",
-    );
-    bRep.dataset.mode = repeat;
-    bRep.setAttribute("aria-pressed", repeat ? "true" : "false");
+    renderPlaybackSettings();
     applyVolume();
     renderList();
     /* load bundled playlist, then merge IndexedDB tracks */
@@ -1011,7 +1017,11 @@
       );
       renderList(true);
       tracks.forEach((t) => {
-        if (!t.duration && !t.bundled) probe(t);
+        if (!t.duration && !t.bundled) readDuration(t.blob).then(duration => {
+          t.duration = duration;
+          renderList();
+          if (tracks[cur] === t) durEl.textContent = fmt(duration);
+        }).catch(() => {});
       });
       const st = LS.get("anyen.musicState", null);
       const savedIndex = st?.trackId ? tracks.findIndex(track => track.id === st.trackId) : st?.cur;
@@ -1026,7 +1036,7 @@
       const sp = savedIndex >= 0 && !!st?.playing;
       load(idx, sp, true, rt);
     }
-    fetch("music/playlist.json")
+    fetch("music/playlist.json", {signal: globalThis.AbortSignal?.timeout?.(8000)})
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data) => {
         const pl = Array.isArray(data)
@@ -1034,7 +1044,7 @@
           : data && Array.isArray(data.tracks)
             ? data.tracks
             : [];
-        if (!Array.isArray(data) && !Array.isArray(data?.tracks))
+        if (!pl.length || pl.some(p => typeof p?.src !== "string" || !p.src.trim() || typeof p.title !== "string"))
           throw new Error("Invalid playlist");
         const bundled = pl.map((p, i) =>
           Object.assign(

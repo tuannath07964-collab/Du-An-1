@@ -170,3 +170,7 @@ Script ghi tệp Blender vào `3d-source/blender/restaurant-cube.blend`, xuất 
 - Tài liệu và quy trình khác: quy tắc làm việc tại `READ_ME_FIRST.md`, lịch sử thay đổi tại `CHANGELOG.md`, ghi chú nâng cấp tại `UPGRADE-NOTES.txt`, báo cáo lỗi đang mở tại `docs/bao-cao-kiem-tra-code.md`, và các workflow rà soát tại `.agent/workflows/`.
 
 Quản trị viên mở mục quản trị dữ liệu trong Cổng điều hành để xuất hội viên. Khách tra cứu bằng mã đặt bàn và số điện thoại. Thanh toán hóa đơn 0 đồng được cộng 0 điểm. Xem [tiến độ kiểm thử](docs/TASKS.md).
+
+### Backend thử nghiệm
+
+Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ cục bộ áp dụng mặc định 60 yêu cầu tạo phiếu và 240 yêu cầu tra phiếu trong mỗi phút. Có thể đặt các biến môi trường `ANYEN_CREATE_LIMIT` và `ANYEN_RECEIPT_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.

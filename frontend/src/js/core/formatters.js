@@ -50,8 +50,8 @@
   }
 
   function isValidPhone(str) {
-    const clean = String(str || '').replace(/[\s.\-()]/g, '');
-    return /^(\+?84|0)\d{9}$/.test(clean);
+    const digits = normalizePhone(str);
+    return /^0\d{9}$/.test(digits) && digits !== '0000000000';
   }
 
   function isValidEmail(str) {

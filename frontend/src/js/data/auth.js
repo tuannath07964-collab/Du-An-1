@@ -137,7 +137,8 @@ window.AnyenAuth = function ({ getDB, saveDB, getNextId, formatDatetime, normali
     const customerRole = (store.VAI_TRO || []).find(function (v) {
       return getRoleGroup(v.ten_vai_tro) === 'CUSTOMER';
     });
-    const vaiTroId = customerRole ? Number(customerRole.id) : 3;
+    if (!customerRole) return { ok:false, error:'Chưa có vai trò hội viên. Vui lòng liên hệ quản trị viên.' };
+    const vaiTroId = Number(customerRole.id);
     const now = formatDatetime(new Date());
     const newAccId = getNextId('TAI_KHOAN');
 
@@ -165,7 +166,8 @@ window.AnyenAuth = function ({ getDB, saveDB, getNextId, formatDatetime, normali
     });
 
     saveDB();
-    localStorage.setItem(SESSION_KEY, String(newAccId));
+    try { localStorage.setItem(SESSION_KEY, String(newAccId)); }
+    catch { return { ok:true, requiresLogin:true }; }
     return { ok: true, context: getSessionContext() };
   }
 

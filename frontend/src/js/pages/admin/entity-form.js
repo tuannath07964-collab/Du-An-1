@@ -179,6 +179,10 @@
         }
 
         for (const f of entity.fields) {
+          if (f.type === 'date' && payload[f.col] && !AnyenFormatters.isValidDateStr(payload[f.col]) ||
+              f.type === 'time' && payload[f.col] && !AnyenFormatters.isValidTimeStr(payload[f.col])) {
+            AnyenUI.showToast('Ngày hoặc giờ không hợp lệ.', 'error'); return;
+          }
           if (f.key === 'FK' && (payload[f.col] !== null || f.required) && !(store[f.refTable] || []).some(row => Number(row.id) === payload[f.col])) {
             AnyenUI.showToast('Bản ghi liên kết không tồn tại.', 'error'); return;
           }
@@ -268,7 +272,14 @@
               return;
             }
             const mon = (store.MON_AN || []).find(function (m) { return Number(m.id) === Number(payload.mon_an_id); });
-            const dg = mon ? Number(mon.gia) : 0;
+            const sameDish = Number(oldRow.mon_an_id) === payload.mon_an_id;
+            if (!mon.con_phuc_vu && (!sameDish || payload.so_luong > oldRow.so_luong || payload.hoa_don_id !== oldRow.hoa_don_id)) {
+              AnyenUI.showToast('Món đã ngừng phục vụ.', 'error'); return;
+            }
+            if (rows.some(row => row.id !== oldRow.id && row.hoa_don_id === payload.hoa_don_id && row.mon_an_id === payload.mon_an_id)) {
+              AnyenUI.showToast('Món đã có trong hóa đơn. Hãy sửa số lượng ở dòng hiện có.', 'error'); return;
+            }
+            const dg = sameDish ? Number(oldRow.don_gia) : Number(mon.gia);
             rows[idx] = Object.assign({}, oldRow, payload, { don_gia: dg, thanh_tien: dg * payload.so_luong });
             AnyenDB.recalculateHoaDonTotals(rows[idx].hoa_don_id, now, false);
             if (Number(oldRow.hoa_don_id) !== Number(rows[idx].hoa_don_id)) {
@@ -363,7 +374,7 @@
 
         }
 
-        AnyenDB.saveDB();
+        if (isEdit || modalTableName !== 'CHI_TIET_HOA_DON') AnyenDB.saveDB();
         AnyenUI.showToast(isEdit ? "Đã cập nhật " + entity.label : "Đã thêm " + entity.label);
         closeFormModal();
         refreshAllActiveViews();

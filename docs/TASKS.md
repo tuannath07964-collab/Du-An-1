@@ -6,11 +6,11 @@ Trạng thái: Chưa thực hiện · Đang thực hiện · Đã thực hiện 
 
 | Mã | Ưu tiên | Phạm vi | Trạng thái |
 |---|---|---|---|
-| DB1 | P0 | Lỗi quota, storage cấm đọc/ghi, snapshot hỏng, session và tính nguyên tử đa tab | Đang thực hiện |
+| DB1 | P0 | Lỗi quota, storage cấm đọc/ghi, snapshot hỏng, session và tính nguyên tử đa tab | Hoàn thành và đã kiểm thử |
 | DB2 | P0 | Mật khẩu thực, tài khoản mẫu, SQL xuất ra clipboard và console | Hoàn thành và đã kiểm thử |
-| DB3 | P0 | Quyền thao tác hóa đơn, chủ phiếu, mã đặt bàn + số điện thoại, vai trò và phạm vi đọc | Đang thực hiện |
+| DB3 | P0 | Quyền thao tác hóa đơn, chủ phiếu, mã đặt bàn + số điện thoại, vai trò và phạm vi đọc | Hoàn thành và đã kiểm thử |
 | DB4 | P1 | Sức chứa, ngày giờ, khung 120 phút, bàn qua đêm, trạng thái sơ đồ, đặt trùng | Hoàn thành và đã kiểm thử |
-| DB5 | P1 | Số tiền, chỉnh đơn CRUD, điều kiện voucher, giữ/nhả và điểm thưởng | Đang thực hiện |
+| DB5 | P1 | Số tiền, chỉnh đơn CRUD, điều kiện voucher, giữ/nhả và điểm thưởng | Hoàn thành và đã kiểm thử |
 | DB6 | P2 | ID, migration seed, thời gian tạo, danh bạ và tính toàn vẹn FK | Đang thực hiện |
 | UI1 | P1 | Khung giờ, chọn bàn, giỏ món ngừng phục vụ, hash, tìm phiếu, dữ liệu đa tab | Đang thực hiện |
 | UI2 | P1 | Đăng nhập, redirect, đăng ký, clipboard fallback, double-submit | Đang thực hiện |
@@ -18,13 +18,15 @@ Trạng thái: Chưa thực hiện · Đang thực hiện · Đã thực hiện 
 | UI4 | P2 | Dashboard, drawer, CRUD, trạng thái, escape, phân trang và tìm kiếm | Đang thực hiện |
 | M1 | P1 | Parser ảnh bìa, giới hạn vùng đọc, MIME, thu hồi URL | Đang thực hiện |
 | M2 | P2 | Canvas nghỉ, chuyển bài, kéo thả, autoplay, đồng bộ playlist | Đang thực hiện |
-| M3 | P2 | 3D file://, đường dẫn gốc, thứ tự DOM và bộ nhớ | Đang thực hiện |
-| J1 | P1 | HTTP Java, static GET/HEAD, headers, port, form, UUID, xử lý lỗi và JSON | Đang thực hiện |
+| M3 | P2 | 3D file://, đường dẫn gốc, thứ tự DOM và bộ nhớ | Hoàn thành và đã kiểm thử |
+| J1 | P1 | HTTP Java, static GET/HEAD, headers, port, form, UUID, xử lý lỗi và JSON | Hoàn thành và đã kiểm thử |
 | J2 | P1 | Service giờ/điện thoại, danh sách bàn, hiệu năng tra cứu repository | Hoàn thành và đã kiểm thử |
-| QA | P1 | VM/browser storage, auth, vòng đời tiến trình Java, HTTP, ca biên và media | Đang thực hiện |
+| QA | P1 | VM/browser storage, auth, vòng đời tiến trình Java, HTTP, ca biên và media | Hoàn thành và đã kiểm thử |
 | REF | P2 | Tách module static, tổ chức CSS/JS, tránh trùng logic, tương thích API và file:// | Đang thực hiện |
 | ARC | P0 | Tích hợp Java/SQL, thiết kế lưu trữ và xung đột ERD, xác thực máy chủ | Cần người dùng phê duyệt |
 | DEL | P3 | Xóa tài nguyên, tính năng hoặc đổi chính sách sản phẩm | Cần người dùng phê duyệt |
+
+Các nhóm có nhiều phát hiện chỉ được đánh dấu hoàn thành khi đã có kiểm tra cho phạm vi ghi ở dòng tương ứng. Bảng bằng chứng ở cuối mô tả các phần đã thử trong mỗi nhóm.
 
 ## Phụ thuộc và rủi ro
 
@@ -280,9 +282,9 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 | DB2, DB3 | Hoàn thành và đã kiểm thử | Đăng nhập bằng mật khẩu, loại seed khỏi SQL. Chỉ ADMIN được sao chép từ cổng quản trị. Kiểm tra quyền khách/nhân viên/hội viên và tính bất biến của phiếu đã chốt. |
 | DB5, DB6 | Hoàn thành và đã kiểm thử | Đổi, áp, trả và tiêu voucher, giữ lịch sử sau migration, tra cứu từng phiếu khi nhiều người có chung SĐT. Thanh toán hóa đơn 0 đồng hai lần giữ nguyên điểm. |
 | J1, J2 | Hoàn thành và đã kiểm thử | Biên dịch Java 21 và chạy qua HTTP thật. Kiểm tra HEAD, header, loại nội dung 415, giới hạn 413, SĐT toàn số 0, UUID, xác nhận, giờ có giây và cạnh tranh trên cùng bàn. |
-| UI1–UI4, M1–M3 | Đang thực hiện | Đã cập nhật phân trang, debounce, focus, modal, tra cứu, xác nhận/voucher, parser, bộ nạp GLB và bộ phát nhạc. Ca tự động kiểm tra parser và các tệp script. |
-| REF | Đang thực hiện | Đã tách schema, seed, auth, voucher, bàn, các màn hình quản trị, đặt bàn, trang chủ, âm thanh, mô hình và CSS. Các callback inline, một phần CSS đè và facade dữ liệu vẫn còn. |
-| QA | Hoàn thành và đã kiểm thử | 12/12 ca trong tests/check-reservations.cjs và tests/backend-reservations.cjs. Bộ Java dùng tiến trình thật và cổng tạm. |
+| UI1–UI4, M1–M3 | Đang thực hiện | Đã cập nhật phân trang, debounce, focus, modal, tra cứu, xác nhận/voucher, parser, bộ nạp GLB và bộ phát nhạc. Edge headless trên Windows đã mở 4 trang qua file và HTTP. Đã kiểm tra 7 màn hình quản trị, gửi biểu mẫu, nạp 2 GLB, hoạt ảnh AnYen_Life, phát nhạc và nhập đồng thời một MP3 hợp lệ với một tệp hỏng. |
+| REF | Đang thực hiện | Đã tách storage, reservations, schema, seed, auth, voucher, bàn, các màn hình quản trị, đặt bàn, trang chủ, âm thanh, mô hình và CSS. Các callback inline, một phần CSS đè và facade dữ liệu vẫn còn. |
+| QA | Hoàn thành và đã kiểm thử | 18/18 mục kiểm thử (13 ca frontend, 4 ca con Java và 1 ca cha) trong tests/check-reservations.cjs và tests/backend-reservations.cjs. Bộ Java dùng tiến trình thật và cổng tạm. |
 
 ## Quyết định và công việc còn mở
 
@@ -291,3 +293,11 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 - Cần người dùng phê duyệt (DEL). Xóa cache, tài sản, chuyển hướng cũ, icon và chức năng thử nghiệm là những đề xuất có điều kiện.
 - Chưa thực hiện. Xác định chính sách giờ mở cửa, thời hạn lưu phiếu và cách thu hồi khóa nhân viên trước khi bật các giới hạn này cho người dùng.
 - Đang thực hiện. Các dòng theo nhóm chỉ phản ánh hành vi có bằng chứng nêu trên. Kiểm tra tương phản toàn bộ giao diện, thao tác cảm ứng trên thiết bị thật, cùng mọi tổ hợp tệp âm thanh hỏng vẫn chưa có kết quả.
+
+## Mốc kiểm tra bổ sung
+
+- Git đã lưu giai đoạn đầu tại `d338eb2`. Bản trước triển khai là `7b9c37c`.
+- DB5 và QA. Sau khi giảm món xuống dưới ngưỡng, kiểm tra lại snapshot xác nhận đã trả voucher. Một lô chứa món sai bị từ chối nguyên lô. Phiên đăng ký bị từ chối lưu vẫn giữ đúng một tài khoản.
+- J1 và J2. Khởi chạy từ JAR bằng JDK 21, giới hạn tần suất theo phút, CSP, dừng tiến trình, chọn bàn nhỏ nhất còn trống, tra lịch qua chỉ mục và xác nhận lặp lại đều có kiểm tra HTTP. Máy hiện tại thiếu Maven nên chưa chạy vòng đời Maven.
+- M2. Hạn chờ tải playlist, xác minh trình duyệt đọc được tệp trước khi ghi IndexedDB và đồng bộ âm lượng, trộn bài, chế độ lặp giữa các tab. M3 đã thử cả hai nguồn mô hình.
+- Khác biệt giữa đề xuất và bản triển khai. Giữ script cổ điển để mở trực tiếp từ đĩa. Giữ lớp màu cuối cascade và API UI dùng chung theo phương án tương thích của kế hoạch. Giữ mã phiếu, ví và thông tin liên hệ trong bản mô phỏng cho tới khi duyệt ánh xạ ERD.

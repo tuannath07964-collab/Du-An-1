@@ -36,20 +36,22 @@ public final class Server {
                 if(file==null || !(head || x.getRequestMethod().equals("GET"))) {x.sendResponseHeaders(404,-1);return;}
                 byte[] bytes = resources.get(file);
                 if (bytes == null) { x.sendResponseHeaders(404,-1); return; }
-                    String type=file.endsWith("js")?"text/javascript":file.endsWith("css")?"text/css":"text/html";
-                    x.getResponseHeaders().set("Content-Type",type+"; charset=utf-8");
-                    x.getResponseHeaders().set("Cache-Control","no-store");
-                    x.getResponseHeaders().set("Referrer-Policy","no-referrer");
-                    if (head) {
-                        x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
-                        x.sendResponseHeaders(200,-1);
-                        return;
-                    }
-                    x.sendResponseHeaders(200,bytes.length);
-                    x.getResponseBody().write(bytes);
+                x.getResponseHeaders().set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+                String type=file.endsWith("js")?"text/javascript":file.endsWith("css")?"text/css":"text/html";
+                x.getResponseHeaders().set("Content-Type",type+"; charset=utf-8");
+                x.getResponseHeaders().set("Cache-Control","no-store");
+                x.getResponseHeaders().set("Referrer-Policy","no-referrer");
+                if (head) {
+                    x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
+                    x.sendResponseHeaders(200,-1);
+                    return;
+                }
+                x.sendResponseHeaders(200,bytes.length);
+                x.getResponseBody().write(bytes);
             } finally { x.close(); }
         });
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(1)));
         server.start();
         System.out.println("An Yen HTTP 127.0.0.1:"+server.getAddress().getPort());
     }

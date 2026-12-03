@@ -14,6 +14,39 @@ public final class ReservationController implements HttpHandler {
     private static final String UUID_PATH = "(?i:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})";
     private final ReservationService service;
     private final byte[] key;
+    // This prototype binds exclusively to loopback. Keep separate bounded budgets for reads and writes.
+    private final RequestBudget creates = new RequestBudget("ANYEN_CREATE_LIMIT", 60);
+    private final RequestBudget receipts = new RequestBudget("ANYEN_RECEIPT_LIMIT", 240);
+
+    private static final class RequestBudget {
+        private final int limit;
+        private long start = System.nanoTime();
+        private int count;
+
+        RequestBudget(String variable, int fallback) {
+            String value = System.getenv(variable);
+            limit = value == null ? fallback : Integer.parseInt(value);
+            if (limit < 1) throw new IllegalArgumentException(variable + " must be positive");
+        }
+
+        synchronized boolean accept() {
+            long now = System.nanoTime();
+            if (now - start >= java.time.Duration.ofMinutes(1).toNanos()) {
+                start = now;
+                count = 0;
+            }
+            if (count >= limit) return false;
+            count++;
+            return true;
+        }
+    }
+
+    private static boolean allowed(HttpExchange x, RequestBudget budget) throws IOException {
+        if (budget.accept()) return true;
+        x.getResponseHeaders().set("Retry-After", "60");
+        send(x, 429, Map.of("error", "Vui lòng thử lại sau một phút."));
+        return false;
+    }
     public ReservationController(ReservationService service, String staffKey) {
         this.service = service;
         key = staffKey.getBytes(StandardCharsets.UTF_8);
@@ -63,6 +96,7 @@ public final class ReservationController implements HttpHandler {
                     send(x, 415, Map.of("error", "Cần gửi biểu mẫu đặt bàn."));
                     return;
                 }
+                if (!allowed(x, creates)) return;
                 byte[] body=x.getRequestBody().readNBytes(4097);
                 if(body.length>4096){send(x,413,Map.of("error","Phiếu quá dài."));return;}
                 send(x,201,view(service.reserve(fields(new String(body,StandardCharsets.UTF_8)))));
@@ -70,6 +104,7 @@ public final class ReservationController implements HttpHandler {
                 send(x,200,service.list().stream().map(ReservationController::view).toList());
             } else if ((path.matches("/api/receipts/" + UUID_PATH) && method.equals("GET")) ||
                        (path.matches("/api/staff/confirm/" + UUID_PATH) && method.equals("POST"))) {
+                if (method.equals("GET") && !allowed(x, receipts)) return;
                 UUID id=UUID.fromString(path.substring(path.lastIndexOf('/')+1));
                 Reservation row=method.equals("GET") ? service.receipt(id) : service.confirm(id);
                 if(row==null) send(x,404,Map.of("error","Phiếu không còn trong phiên máy chủ này."));

@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
-const source = new vm.Script(['frontend/src/js/core/formatters.js', 'frontend/src/js/core/credentials.js', 'frontend/src/js/data/schema.js', 'frontend/src/js/data/seed.js', 'frontend/src/js/data/auth.js', 'frontend/src/js/data/vouchers.js', 'frontend/src/js/data/tables.js', 'frontend/src/js/data/anyen-db.js']
+const source = new vm.Script(['frontend/src/js/core/formatters.js', 'frontend/src/js/core/credentials.js', 'frontend/src/js/data/schema.js', 'frontend/src/js/data/seed.js', 'frontend/src/js/data/auth.js', 'frontend/src/js/data/vouchers.js', 'frontend/src/js/data/tables.js', 'frontend/src/js/data/reservations.js', 'frontend/src/js/data/storage.js', 'frontend/src/js/data/anyen-db.js']
   .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n'));
 
 function openDatabase(storage = new Map(), window = {}) {
@@ -280,4 +280,41 @@ test('zero-value checkout never awards points, including a repeated payment', as
     assert.ok(api.transitionInvoiceStatus(hoaDon.id,status,{phuong_thuc:'Tiền mặt'}).ok);
     assert.equal(customer().diem_tich_luy, before);
   }
+});
+
+test('reducing a bill releases the voucher and an invalid batch writes no dishes', async () => {
+  const storage = new Map();
+  const api = openDatabase(storage);
+  const staff = api.getDB().TAI_KHOAN.find(row => row.id === 2);
+  await api.login(staff.email, staff.mat_khau_ma_hoa);
+  assert.ok(api.exchangeVoucher(1,'LINHLONG50K').ok);
+  const result = api.createReservation({khach_hang_id:1,ngay_dat:'2099-02-15',gio_den:'18:30',
+    so_nguoi:2,items:[{mon_an_id:1,so_luong:10}],ma_voucher:'linhlong50k'});
+  assert.ok(result.ok,result.error);
+  const id = result.hoaDon.id;
+  assert.equal(api.availableVouchers(1).length,0);
+  const before = storage.get(api.STORAGE_KEY);
+  assert.equal(api.addOrderItems(id,{1:1,9999999:2}).ok,false);
+  assert.equal(storage.get(api.STORAGE_KEY),before);
+  assert.equal(JSON.stringify(api.getDB()),before);
+  assert.ok(api.addOrUpdateOrderItem(id,1,0,0).ok);
+  const reloaded = openDatabase(storage);
+  const invoice = reloaded.getDB().HOA_DON.find(row => row.id === id);
+  assert.equal(invoice.ma_voucher,'');
+  assert.equal(invoice.tien_giam,0);
+  assert.equal(reloaded.availableVouchers(1).length,1);
+});
+
+test('registration distinguishes a saved member from a rejected session write', async () => {
+  const storage = new Map();
+  const api = openDatabase(storage);
+  const input = {email:'session@example.test',mat_khau:'member-pass',ho_ten:'An Yên'};
+  assert.equal((await api.registerCustomer({...input,so_dien_thoai:'0000000000'})).ok,false);
+  storage.set = function(key,value) {
+    if (key === api.SESSION_KEY) throw Error('storage denied');
+    return Map.prototype.set.call(this,key,value);
+  };
+  const result = await api.registerCustomer(input);
+  assert.ok(result.ok && result.requiresLogin);
+  assert.equal(openDatabase(storage).getDB().TAI_KHOAN.filter(row => row.email === input.email).length,1);
 });

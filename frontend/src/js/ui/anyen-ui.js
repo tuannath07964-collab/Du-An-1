@@ -99,7 +99,7 @@
     const rawImg = String(dish.hinh_anh || '').trim();
     const isRealUrl = /^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,|assets\/|\.\/)/i.test(rawImg);
     if (isRealUrl) {
-      return `<img loading="lazy" decoding="async" src="${AnyenDB.escapeHtml(rawImg)}" alt="${AnyenDB.escapeHtml(dish.ten_mon)}" class="w-full h-full object-cover" />`;
+      return `<img data-dish-category="${AnyenDB.escapeHtml(categoryName || '')}" loading="lazy" decoding="async" src="${AnyenDB.escapeHtml(rawImg)}" alt="${AnyenDB.escapeHtml(dish.ten_mon)}" class="w-full h-full object-cover" />`;
     }
 
     const cat = String(categoryName || '').toLowerCase();
@@ -123,6 +123,13 @@
       </div>
     `;
   }
+
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (img?.matches?.('img[data-dish-category]')) {
+      img.outerHTML = renderDishVisual({}, img.dataset.dishCategory);
+    }
+  }, true);
 
   function renderTopNav(activePage) {
     const ctx = AnyenDB.getSessionContext();

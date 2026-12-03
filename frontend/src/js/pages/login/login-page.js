@@ -159,6 +159,12 @@
         AnyenUI.showToast(res.error, 'error');
         return;
       }
+      if (res.requiresLogin) {
+        delete event.target.dataset.pending;
+        document.getElementById('login-email').value = fd.get('email');
+        AnyenUI.showToast('Đã lưu hội viên. Hãy cho phép lưu phiên rồi đăng nhập.', 'warn');
+        return;
+      }
       AnyenUI.showToast('Đăng ký hội viên thành công! Tặng bạn 50 điểm tích lũy.');
       setTimeout(function () {
         window.location.href = 'dat-ban.html';

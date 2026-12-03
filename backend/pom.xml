@@ -2,5 +2,10 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>vn.anyen</groupId><artifactId>reservation-server</artifactId><version>0.1.0</version>
   <properties><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><maven.compiler.release>21</maven.compiler.release></properties>
-  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin></plugins></build>
+  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
+      <configuration><archive><manifest><mainClass>vn.anyen.Server</mainClass></manifest></archive></configuration>
+    </plugin>
+  </plugins></build>
 </project>
