@@ -55,6 +55,8 @@
     }
 
     function confirmAdjustExistingDish(monAnId, delta) {
+      const invoiceId = openDrawerHoaDonId;
+      if (!invoiceId) return;
       const dishName = lookupDishName(monAnId);
       const actionLabel = delta < 0 ? 'giảm 1 phần' : 'tăng 1 phần';
       AnyenUI.openConfirmDialog({
@@ -63,7 +65,8 @@
         okLabel: 'Xác nhận điều chỉnh',
         danger: delta < 0,
         onConfirm: function () {
-          const res = AnyenDB.addOrUpdateOrderItem(openDrawerHoaDonId, monAnId, delta);
+          if (openDrawerHoaDonId !== invoiceId) return;
+          const res = AnyenDB.addOrUpdateOrderItem(invoiceId, monAnId, delta);
           if (!res.ok) {
             AnyenUI.showToast(res.error, 'error');
             return;
@@ -76,13 +79,16 @@
     }
 
     function confirmRemoveExistingDish(monAnId) {
+      const invoiceId = openDrawerHoaDonId;
+      if (!invoiceId) return;
       const dishName = lookupDishName(monAnId);
       AnyenUI.openConfirmDialog({
         title: 'Hủy món khỏi đơn',
         message: `Xóa hoàn toàn món "${dishName}" khỏi đơn #${openDrawerHoaDonId}?`,
         okLabel: 'Xóa món này',
         onConfirm: function () {
-          const res = AnyenDB.addOrUpdateOrderItem(openDrawerHoaDonId, monAnId, 0, 0);
+          if (openDrawerHoaDonId !== invoiceId) return;
+          const res = AnyenDB.addOrUpdateOrderItem(invoiceId, monAnId, 0, 0);
           if (!res.ok) {
             AnyenUI.showToast(res.error, 'error');
             return;
@@ -383,10 +389,16 @@
       }
       AnyenUI.openConfirmDialog({
         title: `Xác nhận thanh toán đơn #${hd.id}`,
-        message: `Thu ${AnyenDB.formatCurrency(hd.tong_thanh_toan)} qua ${pm}. Sau khi thanh toán, hóa đơn sẽ khóa chỉnh sửa và cộng điểm tích lũy cho khách.`,
+        message: `Thu ${AnyenDB.formatCurrency(hd.tong_thanh_toan)} qua ${pm}. Sau khi thanh toán, hóa đơn sẽ khóa chỉnh sửa theo số tiền thực thu.`,
         okLabel: 'Hoàn tất thanh toán',
         danger: false,
         onConfirm: function () {
+          const latest = AnyenDB.getDB().HOA_DON.find(row => row.id === hd.id);
+          if (!latest || latest.tong_thanh_toan !== hd.tong_thanh_toan || openDrawerHoaDonId !== hd.id) {
+            AnyenUI.showToast('Phiếu đã thay đổi. Hãy kiểm tra số tiền và xác nhận lại.', 'warn');
+            renderInvoiceDrawerBody();
+            return;
+          }
           const payRes = AnyenDB.transitionInvoiceStatus(hd.id, 'Đã thanh toán', { phuong_thuc: pm });
           if (!payRes.ok) {
             AnyenUI.showToast(payRes.error, 'error');
@@ -402,12 +414,15 @@
     }
 
     function drawerCancelOrder() {
+      const invoiceId = openDrawerHoaDonId;
+      if (!invoiceId) return;
       AnyenUI.openConfirmDialog({
         title: `Hủy đơn đặt bàn #${openDrawerHoaDonId}`,
         message: 'Bàn gắn với đơn này sẽ được giải phóng về trạng thái Trống. Bạn chắc chắn muốn hủy?',
         okLabel: 'Xác nhận hủy đơn',
         onConfirm: function () {
-          const cancelRes = AnyenDB.transitionInvoiceStatus(openDrawerHoaDonId, 'Đã hủy');
+          if (openDrawerHoaDonId !== invoiceId) return;
+          const cancelRes = AnyenDB.transitionInvoiceStatus(invoiceId, 'Đã hủy');
           if (!cancelRes.ok) {
             AnyenUI.showToast(cancelRes.error, 'error');
             return;

@@ -35,8 +35,7 @@
 
     function findActiveInvoiceForTable(banId, ngayDat, gioDen) {
       if (ngayDat && gioDen) {
-        const clash = AnyenDB.findTableConflict(banId, ngayDat, gioDen);
-        if (clash) return clash;
+        return AnyenDB.findTableConflict(banId, ngayDat, gioDen);
       }
       const store = AnyenDB.getDB();
       const priority = { 'Đang phục vụ': 1, 'Đã xác nhận': 2, 'Chờ xác nhận': 3 };
@@ -227,6 +226,7 @@
         selectedBanId = def ? def.id : null;
       }
 
+      const occupied = AnyenDB.slotInvoices(slot.ngayDat, slot.gioDen);
       const container = document.getElementById('booking-zones-list');
       container.innerHTML = zones.map(function (zone) {
         const zoneTables = tables.filter(function (t) { return Number(t.khu_vuc_id) === Number(zone.id); });
@@ -245,7 +245,7 @@
                 const isSelected = Number(tb.id) === Number(selectedBanId);
                 const isMaint = tb.trang_thai === 'Bảo trì';
                 const fits = Number(tb.suc_chua) >= slot.guests;
-                const state = AnyenDB.tableMapState(tb, slot.ngayDat, slot.gioDen);
+                const state = AnyenDB.tableMapState(tb, slot.ngayDat, slot.gioDen, occupied);
                 const conflict = state.invoice;
                 const statusLabel = conflict ? state.label + ' (' + String(conflict.gio_den).slice(0, 5) + ')' : state.label;
 

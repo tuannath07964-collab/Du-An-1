@@ -40,12 +40,13 @@
     if (b[0] !== 73 || b[1] !== 68 || b[2] !== 51) return null;
     const ver = b[3],
       end = Math.min(b.length, 10 + ss(b, 6));
+    if (ver < 2 || ver > 4 || end < 10) return null;
     let p = 10;
     if (b[5] & 64) {
       const es = ver === 4 ? ss(b, p) : u32(b, p);
       p += ver === 4 ? es : es + 4;
     }
-    while (p + 10 <= end) {
+    while (p + (ver === 2 ? 6 : 10) <= end) {
       let id, sz, hl;
       if (ver === 2) {
         id = str(b, p, p + 3);
@@ -57,7 +58,7 @@
         hl = 10;
       }
       if (!/^[A-Z0-9]{3,4}$/.test(id) || sz <= 0) break;
-      if ((id === "APIC" || id === "PIC") && p + hl + sz <= b.length)
+      if ((id === "APIC" || id === "PIC") && p + hl + sz <= end)
         return parseApic(b.subarray(p + hl, p + hl + sz), ver === 2);
       p += hl + sz;
     }
@@ -103,7 +104,8 @@
           t = str(b, p + 4, p + 8);
         if (sz < 8) break;
         const bs = p + 8,
-          be = Math.min(e, p + sz);
+          be = p + sz;
+        if (be > e) return null;
         if (t === "meta" && d < 4) {
           const r = walk(bs + 4, be, d + 1);
           if (r) return r;
@@ -151,6 +153,7 @@
         hs = 8;
       const t = str(h, 4, 8);
       if (sz === 1) {
+        if (h.length < 16) return null;
         sz = u32(h, 12) + u32(h, 8) * 4294967296;
         hs = 16;
       } else if (sz === 0) sz = blob.size - off;

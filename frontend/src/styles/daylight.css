@@ -147,3 +147,6 @@ header,.ay-glass { background:rgba(247,243,232,.97); border-color:var(--edge); }
 .mu-glass { background:var(--ivory); border-color:var(--edge); }
 .mu-glass::before { background:linear-gradient(90deg,transparent,#adc4af,transparent); }
 .mu-fab:hover,.mu-btn:hover { color:white; background:var(--jade); }
+
+#ay-toast-box .border-amber-500\/50 { border-color: #ae7d36; }
+#ay-toast-box .border-rose-500\/50 { border-color: #ba6066; }

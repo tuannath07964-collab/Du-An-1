@@ -17,7 +17,7 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 ├── frontend/src/
 │   ├── styles/                       # tokens.css, daylight.css, components/ và pages/
 │   └── js/
-│       ├── data/anyen-db.js          # Bộ máy dữ liệu 11 bảng ERD, phiên đăng nhập, quy tắc giữ bàn & ví ưu đãi
+│       ├── data/anyen-db.js          # API chung cho các module dữ liệu, đặt bàn, hóa đơn và ví ưu đãi
 │       ├── ui/anyen-ui.js            # Navbar dùng chung, toast, hộp thoại xác nhận, icon SVG & ảnh món ăn
 │       ├── ui/booking-receipt.js     # Lưu SĐT gắn theo mã đặt bàn trên trình duyệt khách
 │       ├── features/models-3d/model-loader.js     # Nạp mô hình GLB qua HTTP hoặc file-preview.js khi mở bằng file://
@@ -50,7 +50,7 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 ├── music/                            # playlist.json, README.txt, tệp MP3 mẫu & thư mục covers/
 ├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
 ├── tools/                            # build-file-preview.cjs (đóng gói GLB sang file-preview.js)
-├── tests/                            # check-reservations.cjs & backend-reservations.cjs
+├── tests/                            # kiểm thử dữ liệu, HTTP Java và trình duyệt
 ├── docs/                             # bao-cao-kiem-tra-code.md và TASKS.md (tiến độ và bằng chứng kiểm thử)
 ├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
 ├── READ_ME_FIRST.md                  # Quy tắc bắt buộc khi tiếp nhận & chỉnh sửa dự án
@@ -174,3 +174,15 @@ Quản trị viên mở mục quản trị dữ liệu trong Cổng điều hàn
 ### Backend thử nghiệm
 
 Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ cục bộ áp dụng mặc định 60 yêu cầu tạo phiếu và 240 yêu cầu tra phiếu trong mỗi phút. Có thể đặt các biến môi trường `ANYEN_CREATE_LIMIT` và `ANYEN_RECEIPT_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.
+
+### Kiểm thử trình duyệt và bản đóng gói
+
+Từ thư mục gốc, dùng Node.js 22 trở lên, JDK 21 và Microsoft Edge hoặc Chromium. `ANYEN_BROWSER` trỏ đến trình duyệt nếu dùng đường dẫn khác mặc định Windows.
+
+```powershell
+mvn -f backend/pom.xml package
+$env:ANYEN_TEST_JAR = (Resolve-Path backend/target/reservation-server-0.1.0.jar).Path
+node --test tests/check-reservations.cjs tests/backend-reservations.cjs tests/browser-smoke.cjs
+```
+
+Kiểm thử trình duyệt dùng hồ sơ tạm, mở bốn trang qua file và HTTP nội bộ, tra phiếu, mở cổng điều hành và kiểm tra mô hình 3D, hoạt ảnh, âm thanh. Khi không thiết lập `ANYEN_TEST_JAR`, kiểm thử HTTP tự biên dịch và đóng gói bản Java từ mã nguồn.

@@ -323,7 +323,7 @@
   // =========================================================================
   // CUSTOMER & PUBLIC RESERVATION CREATOR
   // =========================================================================
-  const { getBookableTables, findTableConflict, tableMapState, isTableFree, pickAvailableTable } = global.AnyenTables({ getDB, DINING_MINUTES, timeToMinutes, isValidDateStr, isValidTimeStr });
+  const { slotInvoices, getBookableTables, findTableConflict, tableMapState, isTableFree, pickAvailableTable } = global.AnyenTables({ getDB, DINING_MINUTES, timeToMinutes, isValidDateStr, isValidTimeStr });
 
   const { createReservation, lookupBooking, verifyInvoiceGuestOwnership, requestStaffSupportForInvoice, addDishForTableGuest } = global.AnyenReservations({
     getDB, saveDB, getNextId, getSessionContext,
@@ -474,6 +474,7 @@
     pickAvailableTable: pickAvailableTable,
     getBookableTables,
     isTableFree: isTableFree,
+    slotInvoices,
     tableMapState,
     findTableConflict: findTableConflict,
     isValidPhone: isValidPhone,

@@ -4,7 +4,7 @@
       const pills = document.getElementById('preorder-cat-pills');
 
       const allBtn = `
-        <button type="button" onclick="setPreorderCat('ALL')"
+        <button type="button" data-preorder-category="ALL"
                 class="px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
                   activePreorderCatId === 'ALL' ? 'bg-[#88f9c0] text-[#0b140e] font-semibold' : 'bg-white/5 text-[#98a59b] hover:text-white'
                 }">Tất cả món</button>
@@ -13,7 +13,7 @@
       pills.innerHTML = allBtn + cats.map(function (c) {
         const active = Number(activePreorderCatId) === Number(c.id);
         return `
-          <button type="button" onclick="setPreorderCat(${c.id})"
+          <button type="button" data-preorder-category="${Number(c.id)}"
                   class="px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
                     active ? 'bg-[#88f9c0] text-[#0b140e] font-semibold' : 'bg-white/5 text-[#98a59b] hover:text-white'
                   }">${AnyenDB.escapeHtml(c.ten_danh_muc)}</button>
@@ -77,10 +77,10 @@
                 <span class="text-xs font-bold text-[#f4d9a0]">${AnyenDB.formatCurrency(d.gia)}</span>
                 <div class="inline-flex items-center gap-1.5">
                   ${qty > 0 ? `
-                    <button type="button" onclick="adjustCart(${d.id}, -1)" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">-</button>
+                    <button type="button" data-dish="${Number(d.id)}" data-delta="-1" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">-</button>
                     <span class="text-xs font-bold text-[#88f9c0] w-4 text-center">${qty}</span>
                   ` : ''}
-                  <button type="button" onclick="adjustCart(${d.id}, 1)" class="px-2.5 py-1 rounded-lg bg-[#88f9c0]/15 hover:bg-[#88f9c0]/30 text-[#88f9c0] text-[11px] font-semibold cursor-pointer">+ Chọn món</button>
+                  <button type="button" data-dish="${Number(d.id)}" data-delta="1" class="px-2.5 py-1 rounded-lg bg-[#88f9c0]/15 hover:bg-[#88f9c0]/30 text-[#88f9c0] text-[11px] font-semibold cursor-pointer">+ Chọn món</button>
                 </div>
               </div>
             </div>
@@ -141,7 +141,7 @@
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="text-[#f4d9a0]">${AnyenDB.formatCurrency(lineTotal)}</span>
-                <button type="button" onclick="adjustCart(${mon.id}, -${qty})" title="Xóa món" class="text-rose-300 hover:text-rose-200 px-1 cursor-pointer">✕</button>
+                <button type="button" data-dish="${Number(mon.id)}" data-delta="-${Number(qty)}" title="Xóa món" class="text-rose-300 hover:text-rose-200 px-1 cursor-pointer">✕</button>
               </div>
             </div>
           `;
@@ -182,3 +182,10 @@
       document.getElementById('sum-discount').textContent = discount > 0 ? `-${AnyenDB.formatCurrency(discount)}` : '0 đ';
       document.getElementById('sum-total').textContent = AnyenDB.formatCurrency(total);
     }
+
+    document.getElementById('panel-reserve').addEventListener('click', event => {
+      const category = event.target.closest('[data-preorder-category]');
+      if (category) setPreorderCat(category.dataset.preorderCategory);
+      const dish = event.target.closest('[data-dish][data-delta]');
+      if (dish) adjustCart(Number(dish.dataset.dish), Number(dish.dataset.delta));
+    });

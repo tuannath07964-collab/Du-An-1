@@ -4,6 +4,13 @@
       const tables = AnyenDB.getVisibleRowsForTable('BAN');
       const invoices = AnyenDB.getVisibleRowsForTable('HOA_DON');
       const currentTime = Date.now();
+      const byTable = new Map();
+      for (const invoice of invoices) {
+        if (['Đã thanh toán','Đã hủy'].includes(invoice.trang_thai)) continue;
+        const id = Number(invoice.ban_id);
+        if (!byTable.has(id)) byTable.set(id, []);
+        byTable.get(id).push(invoice);
+      }
 
       document.getElementById('floor-map-zones').innerHTML = zones.map(function (zone) {
         const zTables = tables.filter(function (t) { return Number(t.khu_vuc_id) === Number(zone.id); });
@@ -21,9 +28,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
               ${zTables.map(function (tb) {
-                const tableActiveInvs = invoices.filter(function (h) {
-                  return Number(h.ban_id) === Number(tb.id) && !['Đã thanh toán', 'Đã hủy'].includes(h.trang_thai);
-                });
+                const tableActiveInvs = byTable.get(Number(tb.id)) || [];
                 const priority = { 'Đang phục vụ': 1, 'Đã xác nhận': 2, 'Chờ xác nhận': 3 };
                 tableActiveInvs.sort(function (a, b) {
                   const aToday = a.ngay_dat === today ? 0 : 1;
@@ -58,14 +63,14 @@
                       ${activeInv ? `
                         <div class="text-xs text-[#c4cec6] pt-2 border-t border-white/5 space-y-0.5">
                           <div class="font-medium text-[#f4d9a0] truncate">${AnyenDB.escapeHtml(activeInv.ten_lien_he)}</div>
-                          <div class="text-[11px] text-[#98a59b]">${activeInv.ngay_dat !== today ? AnyenDB.escapeHtml(activeInv.ngay_dat) + ' · ' : ''}${String(activeInv.gio_den).slice(0, 5)} · ${AnyenDB.formatCurrency(activeInv.tong_thanh_toan)}</div>
+                          <div class="text-[11px] text-[#98a59b]">${activeInv.ngay_dat !== today ? AnyenDB.escapeHtml(activeInv.ngay_dat) + ' · ' : ''}${AnyenDB.escapeHtml(String(activeInv.gio_den).slice(0, 5))} · ${AnyenDB.formatCurrency(activeInv.tong_thanh_toan)}</div>
                         </div>
                       ` : '<div class="text-xs text-[#98a59b] pt-2">Sẵn sàng đón khách</div>'}
                     </div>
 
                     <div class="pt-1 space-y-1.5">
                       ${activeInv
-                        ? `<button type="button" onclick="openInvoiceDrawer(${activeInv.id})" class="ay-btn-primary w-full py-2 text-xs">Mở đơn #${activeInv.id}</button>`
+                        ? `<button type="button" onclick="openInvoiceDrawer(${Number(activeInv.id)})" class="ay-btn-primary w-full py-2 text-xs">Mở đơn #${activeInv.id}</button>`
                         : `<button type="button" ${tb.trang_thai === 'Bảo trì' ? 'disabled' : `onclick="openNewBookingModal(${tb.id})"`} class="ay-btn-ghost w-full py-2 text-xs">${tb.trang_thai === 'Bảo trì' ? 'Đang bảo trì' : '+ Nhận khách vào bàn'}</button>`
                       }
                     </div>

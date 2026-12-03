@@ -21,7 +21,7 @@
         return `
           <div class="rounded-xl border border-[#88f9c0]/25 bg-[#1b2b20] p-3 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs font-semibold text-[#f4efe5] truncate">${AnyenDB.escapeHtml(kh ? kh.ho_ten : acc.email)} <span class="text-[#88f9c0]">(ID #${acc.id})</span></div>
+              <div class="text-xs font-semibold text-[#f4efe5] truncate">${AnyenDB.escapeHtml(kh ? kh.ho_ten : acc.email)} <span class="text-[#88f9c0]">(ID #${AnyenDB.escapeHtml(acc.id)})</span></div>
               <div class="text-[11px] text-[#98a59b] truncate">${AnyenDB.escapeHtml(acc.email)}${kh && kh.so_dien_thoai ? ' · ' + AnyenDB.escapeHtml(kh.so_dien_thoai) : ''}</div>
             </div>
           </div>
@@ -39,8 +39,18 @@
         AnyenUI.showToast('Hội viên cũ cần đăng nhập để nâng cấp mật khẩu trước khi xuất.', 'warn');
         return;
       }
+      const profiles = new Map(store.KHACH_HANG.map(profile => [Number(profile.tai_khoan_id), profile]));
+      const validInt = (value, minimum) => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) >= minimum;
+      for (const account of customAccs) {
+        const profile = profiles.get(Number(account.id));
+        if (!validInt(account.id, 1) || !validInt(account.vai_tro_id, 1) ||
+            (profile && (!validInt(profile.id, 1) || !validInt(profile.diem_tich_luy ?? 0, 0)))) {
+          AnyenUI.showToast('Kiểm tra ID và điểm của hội viên trước khi xuất.', 'warn');
+          return;
+        }
+      }
       const lines = customAccs.map(function (acc) {
-        const kh = (store.KHACH_HANG || []).find(function (k) { return Number(k.tai_khoan_id) === Number(acc.id); });
+        const kh = profiles.get(Number(acc.id));
         const s1 = `INSERT INTO TAI_KHOAN (id, vai_tro_id, email, mat_khau_ma_hoa, dang_hoat_dong, ngay_tao) VALUES (${acc.id}, ${acc.vai_tro_id}, N'${escSql(acc.email)}', N'${escSql(acc.mat_khau_ma_hoa)}', ${acc.dang_hoat_dong ? 1 : 0}, '${escSql(acc.ngay_tao)}');`;
         const s2 = kh ? `\nINSERT INTO KHACH_HANG (id, tai_khoan_id, ho_ten, so_dien_thoai, diem_tich_luy, ngay_tao) VALUES (${kh.id}, ${acc.id}, N'${escSql(kh.ho_ten)}', '${escSql(kh.so_dien_thoai)}', ${kh.diem_tich_luy || 0}, '${escSql(kh.ngay_tao)}');` : '';
         return s1 + s2;

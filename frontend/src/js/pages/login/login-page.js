@@ -174,7 +174,6 @@
     document.getElementById('ay-top-nav').innerHTML = AnyenUI.renderTopNav('login');
     AnyenUI.bindTopNavEvents(function () {
       document.getElementById('ay-top-nav').innerHTML = AnyenUI.renderTopNav('login');
-      AnyenUI.bindTopNavEvents();
       renderSessionNotice();
     });
     renderSessionNotice();

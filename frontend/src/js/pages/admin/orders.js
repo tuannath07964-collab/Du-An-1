@@ -1,8 +1,12 @@
     function renderOrdersView() {
       const invoices = AnyenDB.getVisibleRowsForTable('HOA_DON');
       const tableById = new Map(AnyenDB.getVisibleRowsForTable('BAN').map(table => [Number(table.id), table]));
-      const zones = AnyenDB.getVisibleRowsForTable('KHU_VUC');
-      const detailsAll = AnyenDB.getVisibleRowsForTable('CHI_TIET_HOA_DON');
+      const zoneById = new Map(AnyenDB.getVisibleRowsForTable('KHU_VUC').map(zone => [Number(zone.id), zone]));
+      const itemCounts = new Map();
+      for (const detail of AnyenDB.getVisibleRowsForTable('CHI_TIET_HOA_DON')) {
+        const id = Number(detail.hoa_don_id);
+        itemCounts.set(id, (itemCounts.get(id) || 0) + 1);
+      }
       const today = AnyenDB.formatDate(new Date());
       const query = (document.getElementById('orders-search').value || '').toLowerCase().trim();
 
@@ -20,7 +24,7 @@
       document.getElementById('orders-status-pills').innerHTML = filterItems.map(function (item) {
         const active = ordersStatusFilter === item.id;
         return `
-          <button type="button" onclick="ordersStatusFilter='${item.id}'; renderOrdersView();"
+          <button type="button" data-order-filter="${AnyenDB.escapeHtml(item.id)}"
                   class="px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer border ${
                     active ? 'bg-[#88f9c0] text-[#0b140e] border-[#88f9c0] font-semibold' : 'bg-white/[0.03] text-[#98a59b] border-white/10 hover:text-white'
                   }">
@@ -46,15 +50,15 @@
 
       grid.innerHTML = visible.map(function (hd) {
         const tb = tableById.get(Number(hd.ban_id));
-        const zone = tb ? zones.find(function (z) { return Number(z.id) === Number(tb.khu_vuc_id); }) : null;
-        const details = detailsAll.filter(function (c) { return Number(c.hoa_don_id) === Number(hd.id); });
+        const zone = tb ? zoneById.get(Number(tb.khu_vuc_id)) : null;
+        const itemCount = itemCounts.get(Number(hd.id)) || 0;
         const isLocked = hd.trang_thai === 'Đã thanh toán' || hd.trang_thai === 'Đã hủy';
 
         let quickNextBtn = '';
         if (hd.trang_thai === 'Chờ xác nhận') {
-          quickNextBtn = `<button type="button" onclick="quickTransition(${hd.id}, 'Đã xác nhận')" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/35 text-xs font-semibold cursor-pointer">Xác nhận giữ bàn</button>`;
+          quickNextBtn = `<button type="button" data-order-id="${Number(hd.id)}" data-status="Đã xác nhận" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/35 text-xs font-semibold cursor-pointer">Xác nhận giữ bàn</button>`;
         } else if (hd.trang_thai === 'Đã xác nhận') {
-          quickNextBtn = `<button type="button" onclick="quickTransition(${hd.id}, 'Đang phục vụ')" class="px-3 py-1.5 rounded-xl bg-[#88f9c0]/15 hover:bg-[#88f9c0]/25 text-[#88f9c0] border border-[#88f9c0]/35 text-xs font-semibold cursor-pointer">Khách vào bàn</button>`;
+          quickNextBtn = `<button type="button" data-order-id="${Number(hd.id)}" data-status="Đang phục vụ" class="px-3 py-1.5 rounded-xl bg-[#88f9c0]/15 hover:bg-[#88f9c0]/25 text-[#88f9c0] border border-[#88f9c0]/35 text-xs font-semibold cursor-pointer">Khách vào bàn</button>`;
         }
 
         return `
@@ -82,10 +86,10 @@
             </div>
 
             <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-xs text-[#98a59b]">${details.length} món đã gọi</span>
+              <span class="text-xs text-[#98a59b]">${itemCount} món đã gọi</span>
               <div class="flex items-center gap-2">
                 ${quickNextBtn}
-                <button type="button" onclick="openInvoiceDrawer(${hd.id})" class="${isLocked ? 'ay-btn-ghost' : 'ay-btn-primary'} px-4 py-1.5 text-xs">
+                <button type="button" data-order-id="${Number(hd.id)}" class="${isLocked ? 'ay-btn-ghost' : 'ay-btn-primary'} px-4 py-1.5 text-xs">
                   ${isLocked ? 'Xem chi tiết (Chỉ đọc)' : (hd.trang_thai === 'Đang phục vụ' ? 'Thu tiền / Gọi món →' : 'Mở xử lý đơn →')}
                 </button>
               </div>
@@ -98,3 +102,17 @@
     // =======================================================================
     // ANTI-X2 ORDER DRAWER (READ-ONLY FIRST + STAGED ADD + HARD LOCK WHEN PAID)
     // =======================================================================
+
+    document.getElementById('view-orders').addEventListener('click', event => {
+      const filter = event.target.closest('[data-order-filter]');
+      if (filter) {
+        ordersStatusFilter = filter.dataset.orderFilter;
+        renderOrdersView();
+        return;
+      }
+      const button = event.target.closest('[data-order-id]');
+      if (!button) return;
+      const id = Number(button.dataset.orderId);
+      if (button.dataset.status) quickTransition(id, button.dataset.status);
+      else openInvoiceDrawer(id);
+    });

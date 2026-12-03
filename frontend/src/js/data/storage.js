@@ -117,7 +117,13 @@ window.AnyenStorage = function ({ STORAGE_KEY, ENTITIES, createSeedData, syncTab
     try {
       loadedSnapshot = localStorage.getItem(STORAGE_KEY);
       stored = JSON.parse(loadedSnapshot);
-      if (loadedSnapshot !== null && (!stored || typeof stored !== "object" || Array.isArray(stored))) throw new Error();
+      if (loadedSnapshot !== null) {
+        const known = ENTITIES.filter(entity => Object.hasOwn(stored || {}, entity.name));
+        if (!known.length || known.some(({name}) => !Array.isArray(stored[name]) ||
+            stored[name].some(row => !row || typeof row !== 'object' || Array.isArray(row)))) {
+          throw new Error('Invalid snapshot');
+        }
+      }
     } catch (e) {
       storageBlocked = true;
       storageFailure("Chưa đọc được dữ liệu đã lưu. Trang chỉ hiển thị bản mẫu và sẽ không ghi đè dữ liệu.");

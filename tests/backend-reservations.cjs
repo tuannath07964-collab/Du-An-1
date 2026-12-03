@@ -15,10 +15,12 @@ test('HTTP reservations, overlap across midnight, receipt ownership and staff co
   const files=readdirSync(src,{recursive:true}).filter(p=>p.endsWith('.java')).map(p=>join(src,p));
   let child;
   try {
-    execFileSync(jdk('javac'),['--release','21','-encoding','UTF-8','-d',classes,...files]);
     const key=randomUUID();
-    const jar = join(classes,'reservation-server.jar');
-    execFileSync(jdk('jar'), ['--create','--file',jar,'--main-class','vn.anyen.Server','-C',classes,'vn','-C',resolve(src,'../resources'),'web']);
+    const jar = process.env.ANYEN_TEST_JAR || join(classes,'reservation-server.jar');
+    if (!process.env.ANYEN_TEST_JAR) {
+      execFileSync(jdk('javac'),['--release','21','-encoding','UTF-8','-d',classes,...files]);
+      execFileSync(jdk('jar'), ['--create','--file',jar,'--main-class','vn.anyen.Server','-C',classes,'vn','-C',resolve(src,'../resources'),'web']);
+    }
     child=spawn(jdk('java'),['-jar',jar,'0'],{env:{...process.env,ANYEN_STAFF_KEY:key,ANYEN_RECEIPT_LIMIT:"3",ANYEN_CREATE_LIMIT:"60"},stdio:['ignore','pipe','inherit']});
     const lines=createInterface({input:child.stdout});
     let startupTimer;

@@ -45,8 +45,9 @@
 
     const floorEl = document.getElementById('opsPreviewFloor');
     if (floorEl) {
+      const occupied = AnyenDB.slotInvoices(today);
       floorEl.innerHTML = tables.map(t => {
-        const state = AnyenDB.tableMapState(t, today);
+        const state = AnyenDB.tableMapState(t, today, null, occupied);
         return `<div class="table" data-table-tone="${state.tone}">Bàn ${AnyenDB.escapeHtml(t.so_ban)} · ${state.label}</div>`;
       }).join('');
     }

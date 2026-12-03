@@ -301,6 +301,7 @@
     }
 
     function exportDatabaseJson() {
+      if (AnyenDB.getSessionContext().roleGroup !== 'ADMIN') return;
       const dataStr = JSON.stringify(AnyenDB.getDB(), null, 2);
       const blob = new Blob([dataStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);

@@ -15,25 +15,30 @@ window.AnyenTables = function ({ getDB, DINING_MINUTES, timeToMinutes, isValidDa
     return Date.parse(date + 'T00:00:00Z') / 60000 + timeToMinutes(time);
   }
 
-  function activeTableInvoice(banId, date, time, excludeId) {
+  const priority = new Map([['Đang phục vụ', 0], ['Đã xác nhận', 1], ['Chờ xác nhận', 2]]);
+  function slotInvoices(date, time, excludeId) {
     const start = time == null ? null : bookingMinute(date, time);
-    const candidates = getDB().HOA_DON.filter(h =>
-      Number(h.ban_id) === Number(banId) &&
-      (!excludeId || Number(h.id) !== Number(excludeId)) &&
-      (start === null ? h.ngay_dat === date : Math.abs(bookingMinute(h.ngay_dat, h.gio_den) - start) < DINING_MINUTES));
-    for (const status of ['Đang phục vụ', 'Đã xác nhận', 'Chờ xác nhận']) {
-      const invoice = candidates.find(h => h.trang_thai === status);
-      if (invoice) return invoice;
+    const byTable = new Map();
+    for (const invoice of getDB().HOA_DON) {
+      if (!priority.has(invoice.trang_thai) || (excludeId && Number(invoice.id) === Number(excludeId))) continue;
+      const arrival = bookingMinute(invoice.ngay_dat, invoice.gio_den);
+      const overlaps = start === null || !Number.isFinite(arrival)
+        ? invoice.ngay_dat === date
+        : Math.abs(arrival - start) < DINING_MINUTES;
+      if (!overlaps) continue;
+      const id = Number(invoice.ban_id);
+      const previous = byTable.get(id);
+      if (!previous || priority.get(invoice.trang_thai) < priority.get(previous.trang_thai)) byTable.set(id, invoice);
     }
-    return null;
+    return byTable;
   }
 
   function findTableConflict(banId, ngayDat, gioDen, excludeHoaDonId) {
-    return gioDen ? activeTableInvoice(banId, ngayDat, gioDen, excludeHoaDonId) : null;
+    return gioDen ? slotInvoices(ngayDat, gioDen, excludeHoaDonId).get(Number(banId)) || null : null;
   }
 
-  function tableMapState(table, date, time) {
-    const invoice = table.trang_thai === 'Bảo trì' ? null : activeTableInvoice(table.id, date, time);
+  function tableMapState(table, date, time, byTable) {
+    const invoice = table.trang_thai === 'Bảo trì' ? null : (byTable || slotInvoices(date, time)).get(Number(table.id)) || null;
     const label = table.trang_thai === 'Bảo trì' ? 'Bảo trì' : invoice?.trang_thai || 'Còn bàn';
     const tone = {'Còn bàn':'free', 'Chờ xác nhận':'pending', 'Bảo trì':'maint'}[label] || 'busy';
     return { label, tone, invoice };
@@ -50,14 +55,15 @@ window.AnyenTables = function ({ getDB, DINING_MINUTES, timeToMinutes, isValidDa
     const timed = isValidDateStr(ngayDat) && isValidTimeStr(gioDen);
     const fits = getBookableTables().filter(function (b) { return Number(b.suc_chua) >= need; });
 
+    const occupied = timed ? slotInvoices(ngayDat, gioDen) : null;
     if (preferredBanId) {
       const chosen = fits.find(function (b) { return Number(b.id) === Number(preferredBanId); });
-      if (chosen && (!timed || isTableFree(chosen.id, ngayDat, gioDen))) return chosen;
+      if (chosen && !occupied?.has(Number(chosen.id))) return chosen;
     }
 
     let pool = fits;
     if (timed) {
-      pool = pool.filter(function (b) { return isTableFree(b.id, ngayDat, gioDen); });
+      pool = pool.filter(function (b) { return !occupied.has(Number(b.id)); });
     }
     pool = pool.slice().sort(function (a, b) {
       if (!timed) {
@@ -69,5 +75,5 @@ window.AnyenTables = function ({ getDB, DINING_MINUTES, timeToMinutes, isValidDa
     });
     return pool[0] || null;
   }
-  return { getBookableTables, findTableConflict, tableMapState, isTableFree, pickAvailableTable };
+  return { slotInvoices, getBookableTables, findTableConflict, tableMapState, isTableFree, pickAvailableTable };
 };

@@ -11,12 +11,12 @@ Trạng thái: Chưa thực hiện · Đang thực hiện · Đã thực hiện 
 | DB3 | P0 | Quyền thao tác hóa đơn, chủ phiếu, mã đặt bàn + số điện thoại, vai trò và phạm vi đọc | Hoàn thành và đã kiểm thử |
 | DB4 | P1 | Sức chứa, ngày giờ, khung 120 phút, bàn qua đêm, trạng thái sơ đồ, đặt trùng | Hoàn thành và đã kiểm thử |
 | DB5 | P1 | Số tiền, chỉnh đơn CRUD, điều kiện voucher, giữ/nhả và điểm thưởng | Hoàn thành và đã kiểm thử |
-| DB6 | P2 | ID, migration seed, thời gian tạo, danh bạ và tính toàn vẹn FK | Đang thực hiện |
+| DB6 | P2 | ID, migration seed, thời gian tạo, danh bạ và tính toàn vẹn FK | Hoàn thành và đã kiểm thử |
 | UI1 | P1 | Khung giờ, chọn bàn, giỏ món ngừng phục vụ, hash, tìm phiếu, dữ liệu đa tab | Đang thực hiện |
 | UI2 | P1 | Đăng nhập, redirect, đăng ký, clipboard fallback, double-submit | Đang thực hiện |
 | UI3 | P2 | Modal, focus, Escape, toast, badge, icon, ảnh món và navbar | Đang thực hiện |
 | UI4 | P2 | Dashboard, drawer, CRUD, trạng thái, escape, phân trang và tìm kiếm | Đang thực hiện |
-| M1 | P1 | Parser ảnh bìa, giới hạn vùng đọc, MIME, thu hồi URL | Đang thực hiện |
+| M1 | P1 | Parser ảnh bìa, giới hạn vùng đọc, MIME, thu hồi URL | Hoàn thành và đã kiểm thử |
 | M2 | P2 | Canvas nghỉ, chuyển bài, kéo thả, autoplay, đồng bộ playlist | Đang thực hiện |
 | M3 | P2 | 3D file://, đường dẫn gốc, thứ tự DOM và bộ nhớ | Hoàn thành và đã kiểm thử |
 | J1 | P1 | HTTP Java, static GET/HEAD, headers, port, form, UUID, xử lý lỗi và JSON | Hoàn thành và đã kiểm thử |
@@ -31,6 +31,16 @@ Các nhóm có nhiều phát hiện chỉ được đánh dấu hoàn thành khi
 ## Phụ thuộc và rủi ro
 
 DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và media độc lập. Tách script sau kiểm thử hành vi và kiểm tra thứ tự tải. SQL, chính sách retention, giao diện mới và xóa chức năng cần phê duyệt. Giữ các bản sửa ca giao thừa, ID 6, RBAC và hóa đơn chốt đã kiểm thử ở mốc đầu.
+
+| Nhóm | Rủi ro khi sửa | Phụ thuộc cần kiểm tra |
+|---|---|---|
+| DB1–DB3 | Cao, có thể mất dữ liệu hoặc cấp quyền nhầm | Snapshot hiện có, phiên cũ, 3 nhóm vai trò và tài khoản vãng lai |
+| DB4–DB6 | Cao, ảnh hưởng trùng bàn, điểm, thanh toán và lịch sử | DB1–DB3, ranh giới 120 phút, chuyển ngày và tải lại dữ liệu |
+| UI1–UI4 | Trung bình, có thể sai phiếu hoặc tính lại món sai | DB1–DB6, sự kiện giữa các tab và xác thực lại khi ghi |
+| M1–M3 | Trung bình, lỗi bộ nhớ, giải mã hoặc mất trải nghiệm mở trực tiếp | Tệp gốc, IndexedDB, WebGL và quy tắc autoplay |
+| J1–J2 | Trung bình trong prototype, cao nếu triển khai dùng chung | JDK 21, Maven hoặc JDK jar, loopback, khóa nhân viên |
+| REF, QA | Trung bình, thay đường dẫn có thể làm hỏng cả trang | Thứ tự script và CSS, kiểm thử trên file và HTTP |
+| ARC, DEL | Cao, đổi dữ liệu hoặc loại bỏ chức năng | Quyết định của chủ dự án và bản khôi phục |
 
 ## Đối chiếu theo nguồn
 
@@ -284,7 +294,7 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 | J1, J2 | Hoàn thành và đã kiểm thử | Biên dịch Java 21 và chạy qua HTTP thật. Kiểm tra HEAD, header, loại nội dung 415, giới hạn 413, SĐT toàn số 0, UUID, xác nhận, giờ có giây và cạnh tranh trên cùng bàn. |
 | UI1–UI4, M1–M3 | Đang thực hiện | Đã cập nhật phân trang, debounce, focus, modal, tra cứu, xác nhận/voucher, parser, bộ nạp GLB và bộ phát nhạc. Edge headless trên Windows đã mở 4 trang qua file và HTTP. Đã kiểm tra 7 màn hình quản trị, gửi biểu mẫu, nạp 2 GLB, hoạt ảnh AnYen_Life, phát nhạc và nhập đồng thời một MP3 hợp lệ với một tệp hỏng. |
 | REF | Đang thực hiện | Đã tách storage, reservations, schema, seed, auth, voucher, bàn, các màn hình quản trị, đặt bàn, trang chủ, âm thanh, mô hình và CSS. Các callback inline, một phần CSS đè và facade dữ liệu vẫn còn. |
-| QA | Hoàn thành và đã kiểm thử | 18/18 mục kiểm thử (13 ca frontend, 4 ca con Java và 1 ca cha) trong tests/check-reservations.cjs và tests/backend-reservations.cjs. Bộ Java dùng tiến trình thật và cổng tạm. |
+| QA | Hoàn thành và đã kiểm thử | 30/30 mục trong ba tệp kiểm thử (16 ca frontend, 4 ca con Java, 8 ca con trình duyệt và 2 ca cha). Bộ Java dùng tiến trình thật và cổng tạm. |
 
 ## Quyết định và công việc còn mở
 
@@ -292,12 +302,35 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 - Cần người dùng phê duyệt (ARC). Chọn cơ chế xác thực máy chủ, lưu bền và ánh xạ các trường mở rộng trước khi kết nối Java với cơ sở dữ liệu. Mô hình hiện tại và SQL mẫu được giữ nguyên.
 - Cần người dùng phê duyệt (DEL). Xóa cache, tài sản, chuyển hướng cũ, icon và chức năng thử nghiệm là những đề xuất có điều kiện.
 - Chưa thực hiện. Xác định chính sách giờ mở cửa, thời hạn lưu phiếu và cách thu hồi khóa nhân viên trước khi bật các giới hạn này cho người dùng.
-- Đang thực hiện. Các dòng theo nhóm chỉ phản ánh hành vi có bằng chứng nêu trên. Kiểm tra tương phản toàn bộ giao diện, thao tác cảm ứng trên thiết bị thật, cùng mọi tổ hợp tệp âm thanh hỏng vẫn chưa có kết quả.
+- Chưa kiểm chứng trên thiết bị vật lý. Các dòng theo nhóm chỉ phản ánh hành vi có bằng chứng nêu trên. Đã đo tương phản bằng axe-core và mô phỏng khung 390 px. Chưa kiểm thử trên thiết bị cảm ứng vật lý.
 
 ## Mốc kiểm tra bổ sung
 
-- Git đã lưu giai đoạn đầu tại `d338eb2`. Bản trước triển khai là `7b9c37c`.
+- Git đã lưu hai giai đoạn tại `d338eb2` và `c25b962`. Bản trước triển khai là `7b9c37c`.
 - DB5 và QA. Sau khi giảm món xuống dưới ngưỡng, kiểm tra lại snapshot xác nhận đã trả voucher. Một lô chứa món sai bị từ chối nguyên lô. Phiên đăng ký bị từ chối lưu vẫn giữ đúng một tài khoản.
-- J1 và J2. Khởi chạy từ JAR bằng JDK 21, giới hạn tần suất theo phút, CSP, dừng tiến trình, chọn bàn nhỏ nhất còn trống, tra lịch qua chỉ mục và xác nhận lặp lại đều có kiểm tra HTTP. Máy hiện tại thiếu Maven nên chưa chạy vòng đời Maven.
+- J1 và J2. Khởi chạy từ JAR bằng JDK 21, giới hạn tần suất theo phút, CSP, dừng tiến trình, chọn bàn nhỏ nhất còn trống, tra lịch qua chỉ mục và xác nhận lặp lại đều có kiểm tra HTTP. Đã tìm được Maven 3.9.6 trong cache wrapper, chạy package và kiểm tra HTTP trực tiếp trên JAR do Maven đóng gói.
 - M2. Hạn chờ tải playlist, xác minh trình duyệt đọc được tệp trước khi ghi IndexedDB và đồng bộ âm lượng, trộn bài, chế độ lặp giữa các tab. M3 đã thử cả hai nguồn mô hình.
 - Khác biệt giữa đề xuất và bản triển khai. Giữ script cổ điển để mở trực tiếp từ đĩa. Giữ lớp màu cuối cascade và API UI dùng chung theo phương án tương thích của kế hoạch. Giữ mã phiếu, ví và thông tin liên hệ trong bản mô phỏng cho tới khi duyệt ánh xạ ERD.
+
+## Kiểm thử xác nhận sau tái cấu trúc
+
+| Mã | Phạm vi đã chạy | Kết quả |
+|---|---|---|
+| DB6 | Giữ ID lịch sử và dữ liệu người dùng khi nạp lại, chặn xóa bàn có đơn, từ chối tài khoản bị khóa | Đạt |
+| UI1 | Mở trang đặt bàn, tạo phiếu trong hồ sơ thử riêng, tra bằng mã viết thường bỏ dấu gạch cùng số điện thoại, chuyển tab và đối chiếu hash | Đạt trên file và HTTP |
+| UI2 | Trang đăng nhập chỉ liệt kê tài khoản mẫu, giữ đăng ký khi lỗi lưu phiên, kiểm tra quyền hàm xuất | Đạt |
+| UI3 | Giới hạn 4 toast, ảnh món lỗi thay bằng SVG, badge xác nhận và phục vụ, Escape đóng biểu mẫu và role của hộp thoại | Đạt |
+| UI4 | Bảy màn hình điều hành, biểu mẫu hóa đơn, đổi trạng thái, quyền và danh sách hội viên xuất | Đạt |
+| M1 | Giới hạn khối ID3/FLAC/MP4, fixture FLAC có ảnh và MIME hợp lệ, MIME lạ, dữ liệu bị cắt | Đạt với các fixture đã chạy |
+| M2, M3 | Đọc MP3, loại tệp hỏng khi chọn nhiều bài, hoạt ảnh AnYen_Life, tải cả hai mô hình ở hai chế độ | Đạt |
+| REF | Kiểm tra đường dẫn và thứ tự script, render 4 trang, không tràn ngang ở 390 px; nội dung nhị phân MP3 có cùng Git blob với mốc đầu | Đạt |
+| ARC | Đối chiếu SQL/DuAn1.sql và assets/models với mốc 7b9c37c | Không có diff |
+
+Backend thử nghiệm dùng hạn mức mặc định riêng cho tạo phiếu và tra cứu. Các giá trị 60 và 240 yêu cầu/phút là lựa chọn triển khai cho loopback, có thể cấu hình từ môi trường. Chưa có đo tải để áp dụng cho môi trường triển khai chung.
+
+Các mục chưa nghiệm thu toàn bộ gồm tương phản trên nền hình ảnh/gradient mà phép đo tự động chưa xác định, thao tác trên thiết bị cảm ứng vật lý và việc thay toàn bộ callback inline/CSS đè. Mỗi ca trong bảng chỉ xác nhận hành vi được mô tả. Quyết định kết nối frontend với Java, lưu bền và hợp đồng API hủy/nhận bàn/thanh toán phía máy chủ phụ thuộc phương án tích hợp ở mục 4 của báo cáo ngày 02/12.
+
+- UI3. axe-core phát hiện chữ xanh nhạt trên nền sáng của liên kết đăng nhập ở trang chủ. Bỏ màu inline để dùng màu giao diện chung. Đo lại trên trang chủ, đặt bàn, đăng nhập và 7 màn hình quản trị: 0 vi phạm tương phản xác định tự động. Công cụ yêu cầu xem thủ công 37 lượt phần tử qua các màn hình, trong đó có phần tử xuất hiện lặp.
+- UI4, DB4. Sơ đồ bàn, tra bàn trống và danh sách đơn tái sử dụng kết quả tra lịch, khu vực và số món trong cùng một lần render. Phạm vi dữ liệu chỉ tồn tại trong lần hiển thị hiện tại.
+
+- REF và UI4. Danh sách đơn, bộ lọc trạng thái, các nút chỉnh món và danh mục thực đơn dùng sự kiện của phần tử chứa. Kiểm thử Edge bấm thêm/xóa món, đổi bộ lọc, mở/đóng phiếu và tra cứu mã phiếu qua biểu mẫu.

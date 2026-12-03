@@ -18,11 +18,6 @@ window.AnyenVisualizer = (function () {
       a[2] + (b[2] - a[2]) * t,
     ];
   }
-  var MINT = [136, 249, 192],
-    TEAL = [24, 150, 108],
-    CREAM = [244, 217, 160],
-    ORANGE = [200, 121, 44],
-    CRIMSON = [193, 18, 31];
   /* ---------- bar dynamics ---------- */
   function Bars(n) {
     this.n = n;

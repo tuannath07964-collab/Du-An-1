@@ -39,7 +39,7 @@
         headerCard.innerHTML = `
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="space-y-1">
-              <h2 class="ay-serif text-xl text-[#f4d9a0]">Tra cứu lịch hẹn bằng số điện thoại</h2>
+              <h2 class="ay-serif text-xl text-[#f4d9a0]">Tra cứu lịch hẹn bằng mã phiếu và số điện thoại</h2>
               <p class="text-xs text-[#98a59b]">Hoặc <a href="login.html" class="text-[#88f9c0] underline">đăng nhập tài khoản hội viên</a> để xem thẻ tích điểm &amp; toàn bộ lịch hẹn.</p>
             </div>
             <form class="booking-lookup" onsubmit="event.preventDefault();lookupByPhone()">
@@ -59,7 +59,7 @@
       if (!hasTargetProfile) {
         listEl.innerHTML = `
           <div class="ay-card rounded-2xl p-10 text-center space-y-3">
-            <p class="text-sm text-[#f4efe5]">${ctx.authenticated ? 'Tài khoản này là tài khoản nội bộ chưa có lịch đặt bàn cá nhân.' : (phoneLookupQuery ? 'Chưa tìm thấy lịch hẹn theo số điện thoại này.' : 'Nhập số điện thoại đã dùng để đặt bàn.')}</p>
+            <p class="text-sm text-[#f4efe5]">${ctx.authenticated ? 'Tài khoản này là tài khoản nội bộ chưa có lịch đặt bàn cá nhân.' : (phoneLookupQuery ? 'Chưa tìm thấy lịch hẹn khớp với mã phiếu và số điện thoại.' : 'Nhập mã phiếu và số điện thoại đã dùng để đặt bàn.')}</p>
             <div>
               <button type="button" onclick="switchSubTab('reserve')" class="ay-btn-primary px-4 py-2 text-xs">Đặt bàn mới</button>
             </div>

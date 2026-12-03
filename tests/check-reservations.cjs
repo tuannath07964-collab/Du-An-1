@@ -190,6 +190,12 @@ test('a member reusing demo ID 6 remains in the registered list and SQL export a
   assert.ok((await api.login(email,'demo1234')).ok);
   assert.equal((await api.login(email,api.getCurrentAccount().mat_khau_ma_hoa)).ok,false);
   assert.ok(!sql.includes('khach1@gmail.com'));
+  assert.ok((await api.login(admin.email, admin.mat_khau_ma_hoa)).ok);
+  const memberId = api.getDB().TAI_KHOAN.find(row => row.email === email).id;
+  api.getDB().KHACH_HANG.find(row => row.tai_khoan_id === memberId).diem_tich_luy = 'chưa xác định';
+  sql = undefined;
+  page.copyRegisteredSql();
+  assert.equal(sql, undefined);
 });
 
 test('role boundaries, verified guest additions and closed invoice immutability', async () => {
@@ -258,6 +264,11 @@ test('malformed snapshot remains recoverable, media parsers reject truncated inp
   const api = openDatabase(storage);
   assert.equal(api.createReservation(null).ok, false);
   assert.equal(storage.get(key),'{broken');
+  for (const malformed of [{}, {HOA_DON:'broken'}, {BAN:[null]}]) {
+    storage.set(key,JSON.stringify(malformed));
+    assert.equal(openDatabase(storage).createReservation({}).ok,false);
+    assert.equal(storage.get(key),JSON.stringify(malformed));
+  }
   const window = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../frontend/src/js/features/music-player/tag-reader.js'),'utf8'),{window,Blob,URL});
   for (const bytes of [[102,76,97,67,134,0,1,0],[73,68,51,4,0,0,0,0,0,9]]) {
@@ -317,4 +328,72 @@ test('registration distinguishes a saved member from a rejected session write', 
   const result = await api.registerCustomer(input);
   assert.ok(result.ok && result.requiresLogin);
   assert.equal(openDatabase(storage).getDB().TAI_KHOAN.filter(row => row.email === input.email).length,1);
+});
+
+test('shared UI handles missing dishes, image fallbacks, status badges and a burst of toasts', () => {
+  const api = openDatabase();
+  const children = [];
+  const box = {children, get firstElementChild() {return children[0];},appendChild(el){children.push(el);}};
+  const listeners = {};
+  const document = {body:{},addEventListener(name,fn){listeners[name]=fn;},
+    getElementById(id){return id==='ay-toast-box' ? box : null;},
+    createElement(){return {classList:{remove(){}},remove(){children.splice(children.indexOf(this),1);}};}};
+  const window = {AnyenDB:api};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../frontend/src/js/ui/anyen-ui.js'),'utf8'),
+    {window,AnyenDB:api,document,requestAnimationFrame:fn=>fn(),setTimeout(){}});
+  const ui=window.AnyenUI;
+  assert.match(ui.renderDishVisual(null),/<svg/);
+  const image={matches:()=>true,dataset:{dishCategory:'trà'}};
+  listeners.error({target:image});
+  assert.match(image.outerHTML,/<svg/);
+  assert.notEqual(ui.statusClass('Đã xác nhận'),ui.statusClass('Đang phục vụ'));
+  assert.doesNotThrow(()=>ui.openConfirmDialog());
+  for(let i=0;i<6;i++)ui.showToast('Thông báo '+i);
+  assert.equal(children.length,4);
+  assert.match(children[0].innerHTML,/Thông báo 2/);
+});
+
+test('locked accounts, foreign keys, past dates and skipped invoice states are rejected', async () => {
+  const api = openDatabase();
+  const store = api.getDB();
+  const locked = store.TAI_KHOAN.find(acc => !acc.dang_hoat_dong);
+  assert.equal((await api.login(locked.email, locked.mat_khau_ma_hoa)).ok,false);
+  const req = {ngay_dat:'2001-06-01',gio_den:'18:00',so_nguoi:2,so_dien_thoai:'0901111222'};
+  assert.equal(api.createReservation(req).ok,false);
+  const first = api.createReservation({...req,ngay_dat:'2099-06-01'});
+  assert.ok(first.ok);
+  const admin = store.TAI_KHOAN.find(acc => acc.id === 1);
+  await api.login(admin.email,admin.mat_khau_ma_hoa);
+  assert.equal(api.deleteRecord('BAN',first.ban.id).ok,false);
+  assert.equal(api.transitionInvoiceStatus(first.hoaDon.id,'Đã thanh toán').ok,false);
+  assert.equal(api.transitionInvoiceStatus(first.hoaDon.id,'Đã xác nhận',{phuong_thuc:'INVALID'}).ok,false);
+  const area = store.KHU_VUC.find(row => row.id === first.ban.khu_vuc_id);
+  area.con_phuc_vu = false;
+  assert.equal(api.createReservation({...req,ngay_dat:'2099-06-02',ban_id:first.ban.id}).ok,false);
+});
+
+test('FLAC cover extraction respects picture boundaries and allowed MIME types', async () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../frontend/src/js/features/music-player/tag-reader.js'),'utf8'),{window,Blob,URL});
+  const image = fs.readFileSync(path.join(__dirname,'../assets/images/restaurant-cube-render.png')).subarray(0,512);
+  function picture(mime, length = image.length) {
+    const name = Buffer.from(mime);
+    const data = Buffer.alloc(32+name.length+image.length);
+    data.writeUInt32BE(name.length,4);
+    name.copy(data,8);
+    data.writeUInt32BE(length,28+name.length);
+    image.copy(data,32+name.length);
+    const header = Buffer.from([102,76,97,67,134,0,0,0]);
+    header.writeUIntBE(data.length,5,3);
+    return new Blob([header,data]);
+  }
+  const url = await window.AnyenReadCover(picture('image/png'));
+  assert.ok(url?.startsWith('blob:'));
+  try {
+    const result = await fetch(url);
+    assert.equal(result.headers.get('content-type'),'image/png');
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()),image);
+  } finally { URL.revokeObjectURL(url); }
+  assert.equal(await window.AnyenReadCover(picture('text/plain')),null);
+  assert.equal(await window.AnyenReadCover(picture('image/png',image.length+1)),null);
 });

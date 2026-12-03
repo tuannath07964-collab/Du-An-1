@@ -331,6 +331,7 @@
             const updated = Object.assign({}, oldRow, payload);
             if (entity.fields.some(function (f) { return f.col === 'ngay_cap_nhat'; })) updated.ngay_cap_nhat = now;
             rows[idx] = updated;
+            if (modalTableName === 'BAN') AnyenDB.syncTableStatusFromInvoices(updated.id, null, now);
           }
 
         } else {

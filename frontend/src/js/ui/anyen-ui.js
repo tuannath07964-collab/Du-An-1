@@ -30,7 +30,7 @@
     const svg = ICONS[name] || '';
     const accessible = svg.replace('<svg ', '<svg aria-hidden="true" ');
     if (!extraClass) return accessible;
-    return accessible.replace('class="w-4 h-4"', `class="${extraClass}"`).replace('class="w-3.5 h-3.5"', `class="${extraClass}"`);
+    return accessible.replace(/class="[^"]*"/, () => `class="${AnyenDB.escapeHtml(extraClass)}"`);
   }
 
   function ensureToastContainer() {
@@ -60,6 +60,7 @@
 
     el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-medium flex items-start gap-2.5 backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${style}`;
     el.innerHTML = `<span class="mt-0.5 shrink-0">${icon(isErr || isWarn ? 'alert' : 'check')}</span><span>${AnyenDB.escapeHtml(message)}</span>`;
+    while (box.children.length >= 4) box.firstElementChild.remove();
     box.appendChild(el);
     requestAnimationFrame(function () {
       el.classList.remove('translate-y-2', 'opacity-0');
