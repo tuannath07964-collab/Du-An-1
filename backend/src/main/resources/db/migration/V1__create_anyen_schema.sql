@@ -1,0 +1,211 @@
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
+
+CREATE TABLE dbo.VAI_TRO (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    ten_vai_tro NVARCHAR(100) NOT NULL UNIQUE,
+    mo_ta NVARCHAR(500) NULL,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_VAI_TRO_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_VAI_TRO_ngay_cap_nhat DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE dbo.TAI_KHOAN (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    vai_tro_id INT NOT NULL,
+    email NVARCHAR(254) NOT NULL UNIQUE,
+    mat_khau_hash NVARCHAR(200) NOT NULL,
+    dang_hoat_dong BIT NOT NULL CONSTRAINT DF_TAI_KHOAN_active DEFAULT 1,
+    lan_dang_nhap_cuoi DATETIME2 NULL,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_TAI_KHOAN_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_TAI_KHOAN_ngay_cap_nhat DEFAULT SYSUTCDATETIME(),
+    row_version ROWVERSION,
+    CONSTRAINT FK_TAI_KHOAN_VAI_TRO FOREIGN KEY (vai_tro_id) REFERENCES dbo.VAI_TRO(id)
+);
+
+CREATE TABLE dbo.NHAN_VIEN (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    tai_khoan_id INT NOT NULL UNIQUE,
+    ho_ten NVARCHAR(150) NOT NULL,
+    so_dien_thoai NVARCHAR(20) NULL,
+    chuc_vu NVARCHAR(150) NULL,
+    ngay_vao_lam DATE NULL,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_NV_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_NV_ngay_cap_nhat DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_NV_TAI_KHOAN FOREIGN KEY (tai_khoan_id) REFERENCES dbo.TAI_KHOAN(id)
+);
+
+CREATE TABLE dbo.KHACH_HANG (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    tai_khoan_id INT NULL,
+    ho_ten NVARCHAR(150) NOT NULL,
+    so_dien_thoai NVARCHAR(20) NULL,
+    diem_tich_luy INT NOT NULL CONSTRAINT DF_KH_diem DEFAULT 0,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_KH_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_KH_ngay_cap_nhat DEFAULT SYSUTCDATETIME(),
+    row_version ROWVERSION,
+    CONSTRAINT FK_KH_TAI_KHOAN FOREIGN KEY (tai_khoan_id) REFERENCES dbo.TAI_KHOAN(id),
+    CONSTRAINT CK_KH_diem CHECK (diem_tich_luy >= 0)
+);
+CREATE UNIQUE INDEX UX_KH_TAI_KHOAN ON dbo.KHACH_HANG(tai_khoan_id) WHERE tai_khoan_id IS NOT NULL;
+
+CREATE TABLE dbo.KHU_VUC (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    ten_khu_vuc NVARCHAR(150) NOT NULL UNIQUE,
+    mo_ta NVARCHAR(1000) NULL,
+    con_phuc_vu BIT NOT NULL CONSTRAINT DF_KV_active DEFAULT 1,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_KV_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_KV_ngay_cap_nhat DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE dbo.BAN (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    khu_vuc_id INT NOT NULL,
+    so_ban NVARCHAR(20) NOT NULL UNIQUE,
+    suc_chua INT NOT NULL,
+    trang_thai NVARCHAR(30) NOT NULL,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_BAN_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_BAN_ngay_cap_nhat DEFAULT SYSUTCDATETIME(),
+    row_version ROWVERSION,
+    CONSTRAINT FK_BAN_KV FOREIGN KEY (khu_vuc_id) REFERENCES dbo.KHU_VUC(id),
+    CONSTRAINT CK_BAN_capacity CHECK (suc_chua BETWEEN 1 AND 50),
+    CONSTRAINT CK_BAN_status CHECK (trang_thai IN (N'Trống',N'Chờ xác nhận',N'Đã xác nhận',N'Đang phục vụ',N'Bảo trì'))
+);
+
+CREATE TABLE dbo.DANH_MUC (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    ten_danh_muc NVARCHAR(150) NOT NULL UNIQUE,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_DM_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_DM_ngay_cap_nhat DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE dbo.MON_AN (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    danh_muc_id INT NOT NULL,
+    ten_mon NVARCHAR(200) NOT NULL,
+    gia DECIMAL(18,2) NOT NULL,
+    hinh_anh NVARCHAR(500) NULL,
+    mo_ta NVARCHAR(1000) NULL,
+    con_phuc_vu BIT NOT NULL CONSTRAINT DF_MON_active DEFAULT 1,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_MON_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_MON_ngay_cap_nhat DEFAULT SYSUTCDATETIME(),
+    row_version ROWVERSION,
+    CONSTRAINT FK_MON_DM FOREIGN KEY (danh_muc_id) REFERENCES dbo.DANH_MUC(id),
+    CONSTRAINT CK_MON_gia CHECK (gia >= 0),
+    CONSTRAINT UQ_MON_category_name UNIQUE (danh_muc_id, ten_mon)
+);
+
+CREATE TABLE dbo.HOA_DON (
+    id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    khach_hang_id INT NOT NULL,
+    nhan_vien_id INT NULL,
+    ban_id INT NOT NULL,
+    ma_dat_ban NVARCHAR(36) NOT NULL UNIQUE,
+    ten_lien_he NVARCHAR(150) NOT NULL,
+    sdt_lien_he NVARCHAR(20) NULL,
+    ngay_dat DATE NOT NULL,
+    gio_den TIME(0) NOT NULL,
+    so_nguoi INT NOT NULL,
+    ghi_chu NVARCHAR(1000) NULL,
+    ma_voucher NVARCHAR(50) NULL,
+    tong_tien_goc DECIMAL(18,2) NOT NULL CONSTRAINT DF_HD_goc DEFAULT 0,
+    tien_giam DECIMAL(18,2) NOT NULL CONSTRAINT DF_HD_giam DEFAULT 0,
+    tong_thanh_toan DECIMAL(18,2) NOT NULL CONSTRAINT DF_HD_total DEFAULT 0,
+    phuong_thuc NVARCHAR(50) NULL,
+    trang_thai NVARCHAR(30) NOT NULL,
+    ngay_xac_nhan DATETIME2 NULL,
+    ngay_thanh_toan DATETIME2 NULL,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_HD_ngay_tao DEFAULT SYSUTCDATETIME(),
+    ngay_cap_nhat DATETIME2 NOT NULL CONSTRAINT DF_HD_ngay_cap_nhat DEFAULT SYSUTCDATETIME(),
+    row_version ROWVERSION,
+    CONSTRAINT FK_HD_KH FOREIGN KEY (khach_hang_id) REFERENCES dbo.KHACH_HANG(id),
+    CONSTRAINT FK_HD_NV FOREIGN KEY (nhan_vien_id) REFERENCES dbo.NHAN_VIEN(id),
+    CONSTRAINT FK_HD_BAN FOREIGN KEY (ban_id) REFERENCES dbo.BAN(id),
+    CONSTRAINT CK_HD_people CHECK (so_nguoi BETWEEN 1 AND 50),
+    CONSTRAINT CK_HD_amount CHECK (tong_tien_goc >= 0 AND tien_giam >= 0 AND tong_thanh_toan >= 0),
+    CONSTRAINT CK_HD_status CHECK (trang_thai IN (N'Chờ xác nhận',N'Đã xác nhận',N'Đang phục vụ',N'Đã thanh toán',N'Đã hủy'))
+);
+
+CREATE TABLE dbo.CHI_TIET_HOA_DON (
+    id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    hoa_don_id BIGINT NOT NULL,
+    mon_an_id INT NOT NULL,
+    so_luong INT NOT NULL,
+    don_gia DECIMAL(18,2) NOT NULL,
+    thanh_tien AS (CONVERT(DECIMAL(18,2), so_luong * don_gia)) PERSISTED,
+    ngay_tao DATETIME2 NOT NULL CONSTRAINT DF_CT_ngay_tao DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_CT_HD FOREIGN KEY (hoa_don_id) REFERENCES dbo.HOA_DON(id),
+    CONSTRAINT FK_CT_MON FOREIGN KEY (mon_an_id) REFERENCES dbo.MON_AN(id),
+    CONSTRAINT CK_CT_quantity CHECK (so_luong > 0),
+    CONSTRAINT CK_CT_price CHECK (don_gia >= 0),
+    CONSTRAINT UQ_CT_HD_MON UNIQUE (hoa_don_id, mon_an_id)
+);
+
+CREATE TABLE dbo.LICH_SU_HOA_DON (
+    id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    hoa_don_id BIGINT NOT NULL,
+    nguoi_thuc_hien_id INT NULL,
+    trang_thai_cu NVARCHAR(30) NULL,
+    trang_thai_moi NVARCHAR(30) NOT NULL,
+    thoi_gian DATETIME2 NOT NULL CONSTRAINT DF_LS_thoi_gian DEFAULT SYSUTCDATETIME(),
+    ghi_chu NVARCHAR(1000) NULL,
+    CONSTRAINT FK_LS_HD FOREIGN KEY (hoa_don_id) REFERENCES dbo.HOA_DON(id),
+    CONSTRAINT FK_LS_NGUOI FOREIGN KEY (nguoi_thuc_hien_id) REFERENCES dbo.TAI_KHOAN(id)
+);
+
+CREATE TABLE dbo.VOUCHER (
+    id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+    ma NVARCHAR(50) NOT NULL UNIQUE,
+    mo_ta NVARCHAR(500) NULL,
+    loai NVARCHAR(20) NOT NULL,
+    gia_tri DECIMAL(18,2) NOT NULL,
+    don_toi_thieu DECIMAL(18,2) NOT NULL CONSTRAINT DF_VOUCHER_min DEFAULT 0,
+    diem_doi INT NOT NULL CONSTRAINT DF_VOUCHER_points DEFAULT 0,
+    con_hieu_luc BIT NOT NULL CONSTRAINT DF_VOUCHER_active DEFAULT 1,
+    CONSTRAINT CK_VOUCHER CHECK (gia_tri >= 0 AND diem_doi >= 0)
+);
+
+CREATE TABLE dbo.VI_VOUCHER (
+    id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+    khach_hang_id INT NOT NULL,
+    voucher_id UNIQUEIDENTIFIER NOT NULL,
+    da_su_dung BIT NOT NULL CONSTRAINT DF_VI_used DEFAULT 0,
+    ngay_nhan DATETIME2 NOT NULL CONSTRAINT DF_VI_ngay_nhan DEFAULT SYSUTCDATETIME(),
+    ngay_su_dung DATETIME2 NULL,
+    hoa_don_su_dung_id BIGINT NULL,
+    CONSTRAINT FK_VI_KH FOREIGN KEY (khach_hang_id) REFERENCES dbo.KHACH_HANG(id),
+    CONSTRAINT FK_VI_VOUCHER FOREIGN KEY (voucher_id) REFERENCES dbo.VOUCHER(id),
+    CONSTRAINT FK_VI_HD FOREIGN KEY (hoa_don_su_dung_id) REFERENCES dbo.HOA_DON(id)
+);
+
+ALTER TABLE dbo.HOA_DON ADD voucher_vi_id UNIQUEIDENTIFIER NULL;
+ALTER TABLE dbo.HOA_DON ADD CONSTRAINT FK_HD_VI_VOUCHER FOREIGN KEY (voucher_vi_id) REFERENCES dbo.VI_VOUCHER(id);
+
+CREATE TABLE dbo.PHIEN_DANG_NHAP (
+    id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+    tai_khoan_id INT NOT NULL,
+    refresh_hash NVARCHAR(200) NOT NULL,
+    thoi_gian_tao DATETIME2 NOT NULL CONSTRAINT DF_SESSION_created DEFAULT SYSUTCDATETIME(),
+    thoi_gian_het_han DATETIME2 NOT NULL,
+    da_thu_hoi BIT NOT NULL CONSTRAINT DF_SESSION_revoked DEFAULT 0,
+    dia_chi_ip NVARCHAR(45) NULL,
+    user_agent NVARCHAR(500) NULL,
+    CONSTRAINT FK_SESSION_TAI_KHOAN FOREIGN KEY (tai_khoan_id) REFERENCES dbo.TAI_KHOAN(id),
+    INDEX IX_SESSION_account (tai_khoan_id, da_thu_hoi, thoi_gian_het_han)
+);
+
+CREATE TABLE dbo.IDEMPOTENCY_REQUEST (
+    khoa NVARCHAR(100) NOT NULL PRIMARY KEY,
+    endpoint NVARCHAR(200) NOT NULL,
+    tai_khoan_id INT NULL,
+    trang_thai INT NOT NULL,
+    response_body NVARCHAR(MAX) NULL,
+    thoi_gian_tao DATETIME2 NOT NULL CONSTRAINT DF_IDEM_created DEFAULT SYSUTCDATETIME(),
+    thoi_gian_het_han DATETIME2 NOT NULL,
+    CONSTRAINT FK_IDEM_TAI_KHOAN FOREIGN KEY (tai_khoan_id) REFERENCES dbo.TAI_KHOAN(id)
+);
+
+CREATE INDEX IX_HOA_DON_reservation ON dbo.HOA_DON(ban_id, ngay_dat, gio_den, trang_thai);
+CREATE INDEX IX_HOA_DON_contact ON dbo.HOA_DON(sdt_lien_he, ma_dat_ban);
+CREATE INDEX IX_HOA_DON_customer ON dbo.HOA_DON(khach_hang_id, ngay_dat);
+GO

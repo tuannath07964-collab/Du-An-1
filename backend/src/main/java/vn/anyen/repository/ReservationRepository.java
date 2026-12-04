@@ -5,13 +5,15 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 
-public final class ReservationRepository {
+public final class ReservationRepository implements ReservationStore {
     private final Map<UUID, Reservation> bookings = new LinkedHashMap<>();
 
     private final Map<String, NavigableMap<LocalDateTime, UUID>> arrivals = new HashMap<>();
 
     // Check and insert under the same lock. Intervals touching at their ends are allowed.
     public synchronized boolean reserve(Reservation proposed, Duration duration) {
+        Reservation existing = bookings.get(proposed.receipt());
+        if (existing != null) return existing.equals(proposed);
         var schedule = arrivals.computeIfAbsent(proposed.table(), ignored -> new TreeMap<>());
         var arrival = proposed.arrival();
         var previous = schedule.floorKey(arrival);

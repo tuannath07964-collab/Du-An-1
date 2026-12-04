@@ -1,6 +1,6 @@
 # An Yên — Website đặt bàn nhà hàng
 
-Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trình duyệt (CSDL mô phỏng 11 thực thể qua `localStorage`, trình phát nhạc `IndexedDB`, mô hình 3D `<model-viewer>`) kèm module **backend Java 21 thử nghiệm** dùng bộ nhớ tại cổng `8081`.
+Concept website đặt bàn nhà hàng đa trang (frontend hiện vẫn dùng localStorage cho 11 thực thể, nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 21 tại cổng `8081`, hỗ trợ SQL Server cho luồng đặt bàn; phần frontend nghiệp vụ còn đang chuyển đổi.
 
 ---
 
@@ -32,7 +32,7 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 │           ├── login/login-page.js              # Logic trang login.html (đăng nhập, đăng ký)
 │           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, nhân sự)
 │           └── admin-redirect.js     # Script chuyển hướng cho quan-ly.html
-├── backend/                          # Backend Java 21 thử nghiệm dùng bộ nhớ (tách biệt với AnyenDB)
+├── backend/                          # Backend Java 21; SQL Server cho đặt bàn, RAM chỉ dùng demo cục bộ
 │   ├── pom.xml                       # Cấu hình dự án Maven (vn.anyen:reservation-server:0.1.0, Java 21)
 │   ├── run.ps1                       # Script biên dịch & khởi chạy server trên 127.0.0.1 (mặc định cổng 8081)
 │   └── src/main/
@@ -91,7 +91,7 @@ Mở `http://127.0.0.1:8080/` bằng Chrome hoặc Edge có WebGL 2. Toàn bộ 
 
 ## Chạy thử backend đặt bàn (Java 21)
 
-Cần **JDK 21**. Từ thư mục gốc chạy:
+Cần **JDK 21 và Maven** để đóng gói backend. Script dùng JAR thực thi kèm JDBC/Flyway/Hikari; nếu có `ANYEN_DB_URL`, backend bắt buộc dùng SQL Server và tự chạy Flyway. Nếu không có URL, nó dùng kho RAM chỉ cho demo cục bộ. Khi Maven không có trên `PATH`, script chỉ chạy JAR đã được đóng gói sẵn và không biên dịch nguồn bằng `javac`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File backend/run.ps1
@@ -101,19 +101,19 @@ Script biên dịch mã nguồn trong `backend/src/main/java/` vào `%TEMP%\AnYe
 
 - Trang khách (bản thử backend): `http://127.0.0.1:8081/` hoặc `http://127.0.0.1:8081/dat-ban.html`
 - Trang quầy nhân viên (bản thử backend): `http://127.0.0.1:8081/admin.html`
-- Mã truy cập quầy nhân viên: tự sinh vào `%TEMP%\AnYen-backend-8081\staff-key.txt` hoặc truyền trước qua biến môi trường `ANYEN_STAFF_KEY`.
+- Mã bootstrap quầy nhân viên: tự sinh vào `%TEMP%\AnYen-backend-8081\staff-key.txt` hoặc truyền trước qua biến môi trường `ANYEN_STAFF_KEY`. Mã này chỉ dùng để đăng nhập phiên quầy; sau khi đăng nhập máy chủ phát `Bearer` token có thể thu hồi bằng `/api/staff/logout`. Đây vẫn là một khóa dùng chung, chưa phải tài khoản nhân viên/RBAC thực.
 
-Đây là giao diện thử riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Hai trình duyệt trên cùng máy dùng chung dữ liệu qua API. Danh sách bàn gồm 10 bàn mẫu (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`); đơn chỉ nằm trong RAM và bị xóa khi khởi động lại. Phiếu trên trình duyệt khách dùng mã UUID ngẫu nhiên để truy cập API. Phiên thử này chưa kết nối thực đơn, ví ưu đãi, thanh toán hoặc dữ liệu `AnyenDB` của bản HTML tĩnh.
+Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Danh sách bàn mẫu gồm 10 bàn (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`). Khi có SQL URL, đơn lưu vào SQL Server, Flyway áp dụng migration và dữ liệu giữ sau restart; khi không có SQL URL, ứng dụng dùng kho RAM chỉ cho demo cục bộ. Mã phiếu là UUID ngẫu nhiên nếu không có khóa idempotency; khi gửi khóa, mã phiếu được tạo ổn định để hỗ trợ retry. Luồng này hiện chỉ tích hợp đặt bàn/xác nhận/tra phiếu; chưa nối toàn bộ thực đơn, thanh toán, ví ưu đãi hoặc AnyenDB frontend.
 
 | API | Mục đích |
 |---|---|
 | `GET /api/tables?date=YYYY-MM-DD&time=HH:mm` | Danh sách bàn và trạng thái (`free`, `pending`, `confirmed`) trong khung giờ |
-| `POST /api/reservations` | Tạo đơn; gửi form URL-encoded gồm `date`, `time`, `table`, `guests`, `name`, `phone` |
+| `POST /api/reservations` | Tạo đơn; form URL-encoded gồm `date`, `time`, `table`, `guests`, `name`, `phone`; hỗ trợ `Idempotency-Key` |
 | `GET /api/receipts/{receipt}` | Xem đúng đơn bằng mã UUID phiếu |
 | `GET /api/staff/reservations` | Danh sách đơn tại quầy |
 | `POST /api/staff/confirm/{receipt}` | Xác nhận đơn giữ chỗ |
 
-API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; các API `/api/staff/*` cần header `X-Staff-Key`. Hai đơn trùng bàn trong khoảng 120 phút (kể cả qua nửa đêm) nhận mã `409` cho yêu cầu đến sau; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp.
+API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; API quầy nhân viên dùng `POST /api/staff/login` để nhận Bearer token rồi gửi token qua header `Authorization: Bearer <token>`. Khóa `Idempotency-Key` từ 16–128 ký tự được băm ổn định thành mã phiếu: gửi lại cùng nội dung sẽ trả lại phiếu đã tạo, dùng lại khóa với dữ liệu khác nhận `409`. Hai đơn trùng bàn trong khoảng 120 phút (kể cả qua nửa đêm) nhận mã `409` cho yêu cầu đến sau; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp.
 
 ---
 
@@ -136,9 +136,10 @@ Chạy kiểm thử logic nghiệp vụ `AnyenDB` (Node.js):
 node --test tests/check-reservations.cjs
 ```
 
-Chạy đầy đủ cả kiểm thử tích hợp HTTP cho backend Java 21 và kiểm thử frontend (cần JDK 21 hoặc đặt `JAVA_HOME` trỏ tới JDK 21):
+Đóng gói backend trước khi chạy kiểm thử tích hợp HTTP (cần JDK 21, Maven và Node.js):
 
 ```sh
+mvn -f backend/pom.xml package
 node --test tests/backend-reservations.cjs tests/check-reservations.cjs
 ```
 
@@ -177,6 +178,19 @@ Nhân viên dùng sơ đồ bàn, đơn hàng và danh sách khách. Quản tr�
 
 ### Backend thử nghiệm
 
+> Trạng thái triển khai: backend chọn SQL Server khi có cấu hình; migration Flyway V1/V2 đã được chạy trên SQL Server Express cho kiểm thử. Chế độ RAM chỉ là fallback demo. Chưa chuyển frontend nghiệp vụ chính khỏi localStorage và chưa production-ready.
+
+### Database migration
+
+- Schema SQL Server bám theo ERD 11 thực thể tại `docs/erd-11-thuc-the.png`.
+- Flyway được dùng để quản lý phiên migration.
+- HikariCP quản lý connection pool; Microsoft JDBC Driver kết nối SQL Server.
+- Các trường bổ sung cho phiếu, phiên đăng nhập, ví voucher và idempotency nằm trong migration `V1`.
+- Không áp dụng migration hoặc ghi dữ liệu nghiệp vụ vào database trước khi backup và dry-run migration localStorage thành công.
+- Cấu hình qua `ANYEN_DB_URL`, `ANYEN_DB_USER`, `ANYEN_DB_PASSWORD`; bật `ANYEN_REQUIRE_DATABASE=true` để server dừng thay vì âm thầm rơi về RAM. Khuyến nghị cấp `ANYEN_DB_USER` quyền DML tối thiểu và cấu hình riêng `ANYEN_MIGRATION_USER`/`ANYEN_MIGRATION_PASSWORD` cho Flyway; hai biến migration phải được đặt cùng nhau. Nếu bỏ trống, Flyway dùng tài khoản ứng dụng.
+- `GET /api/health` là liveness; `GET /api/ready` kiểm tra kết nối database và trả `503` khi SQL chưa sẵn sàng.
+- `docker-compose.yml` chỉ tạo SQL Server dev container; đặt mật khẩu mạnh trong `.env` (không commit) trước khi chạy.
+
 Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ cục bộ áp dụng mặc định 60 yêu cầu tạo phiếu và 240 yêu cầu tra phiếu trong mỗi phút. Có thể đặt các biến môi trường `ANYEN_CREATE_LIMIT` và `ANYEN_RECEIPT_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.
 
 ### Kiểm thử trình duyệt và bản đóng gói
@@ -189,4 +203,4 @@ $env:ANYEN_TEST_JAR = (Resolve-Path backend/target/reservation-server-0.1.0.jar)
 node --test tests/check-reservations.cjs tests/backend-reservations.cjs tests/browser-smoke.cjs
 ```
 
-Kiểm thử trình duyệt dùng hồ sơ tạm, mở bốn trang qua file và HTTP nội bộ, tra phiếu, mở cổng điều hành và kiểm tra mô hình 3D, hoạt ảnh, âm thanh. Khi không thiết lập `ANYEN_TEST_JAR`, kiểm thử HTTP tự biên dịch và đóng gói bản Java từ mã nguồn.
+Kiểm thử trình duyệt dùng hồ sơ tạm, mở bốn trang qua file và HTTP nội bộ, tra phiếu, mở cổng điều hành và kiểm tra mô hình 3D, hoạt ảnh, âm thanh. Chạy `mvn -f backend/pom.xml package` trước; kiểm thử HTTP dùng JAR Maven đóng gói, hoặc dùng đường dẫn tùy chọn `ANYEN_TEST_JAR`.

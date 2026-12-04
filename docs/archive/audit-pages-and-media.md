@@ -1,13 +1,13 @@
 # Báo cáo Kiểm tra Chuyên sâu: Giao diện, Nghiệp vụ & Media
 
 - **Ngày kiểm tra:** 2026-12-02
-- **Quy trình áp dụng:** [audit.md](../.agent/workflows/audit.md)
-- **Đối chiếu chéo:** Tầng dữ liệu & UI dùng chung ở Lượt 1 ([anyen-db.js](../frontend/src/js/data/anyen-db.js), [anyen-ui.js](../frontend/src/js/ui/anyen-ui.js), [audit-core-db-ui-tests.md](./audit-core-db-ui-tests.md))
+- **Quy trình áp dụng:** [audit.md](../../.agent/workflows/audit.md)
+- **Đối chiếu chéo:** Tầng dữ liệu & UI dùng chung ở Lượt 1 ([anyen-db.js](../../frontend/src/js/data/anyen-db.js), [anyen-ui.js](../../frontend/src/js/ui/anyen-ui.js), [audit-core-db-ui-tests.md](./audit-core-db-ui-tests.md))
 - **Phạm vi kiểm tra:**
-  - Trang quản trị & điều hành: [admin.js](../frontend/src/js/pages/admin.js), [admin.html](../admin.html)
-  - Trang đặt bàn & lịch hẹn: [booking.js](../frontend/src/js/pages/booking.js), [dat-ban.html](../dat-ban.html)
-  - Trang đăng nhập & hội viên: [login.js](../frontend/src/js/pages/login.js) (đối chiếu cùng [login.html](../login.html))
-  - Trình phát nhạc & 3D: [anyen-music.js](../frontend/src/js/media/anyen-music.js) (đối chiếu [anyen-music.css](../frontend/src/css/anyen-music.css)), [anyen-models.js](../frontend/src/js/media/anyen-models.js) (đối chiếu [index.html](../index.html), [file-preview.js](../assets/models/file-preview.js))
+  - Trang quản trị & điều hành: [admin.js](../../frontend/src/js/pages/admin.js), [admin.html](../../admin.html)
+  - Trang đặt bàn & lịch hẹn: [booking.js](../../frontend/src/js/pages/booking.js), [dat-ban.html](../../dat-ban.html)
+  - Trang đăng nhập & hội viên: [login.js](../../frontend/src/js/pages/login.js) (đối chiếu cùng [login.html](../../login.html))
+  - Trình phát nhạc & 3D: [anyen-music.js](../../frontend/src/js/media/anyen-music.js) (đối chiếu [anyen-music.css](../../frontend/src/css/anyen-music.css)), [anyen-models.js](../../frontend/src/js/media/anyen-models.js) (đối chiếu [index.html](../../index.html), [file-preview.js](../../assets/models/file-preview.js))
 - **Trạng thái:** Chỉ kiểm toán và xuất báo cáo, chưa chỉnh sửa mã nguồn.
 
 ---
@@ -42,7 +42,7 @@
   - Nếu món ăn trong `cart` bị Admin tắt `con_phuc_vu = false` ở tab khác, `renderPreorderDishes()` (`L356`) ẩn món khỏi danh sách chọn, nhưng `updateSummary()` (`L433`) vẫn tính tiền món đó trong giỏ cho tới lúc submit mới báo lỗi.
 - **Lỗi xung đột ngày giờ hôm nay & hash route (`dat-ban.html` `L71-L84`, `booking.js` `L719-L735`, `L746`):**
   - `<input id="res-date">` (`dat-ban.html` `L71`) thiếu thuộc tính `min` cho ngày hiện tại; `<select id="res-time">` mặc định chọn `'18:30'` kể cả khi đã quá `18:30` trong ngày hôm nay (sơ đồ bàn vẫn hiển thị `"Còn bàn"`, chỉ báo lỗi khi bấm submit).
-  - Trong `applyHashRoute` (`booking.js` `L719-L731`), code xử lý `#mine` và `#menu`, trong khi [index.html](../index.html#L27) lại điều hướng tới `dat-ban.html#step-menu` — dễ bị lệch vị trí cuộn khi `renderPreorderDishes()` làm thay đổi chiều cao trang.
+  - Trong `applyHashRoute` (`booking.js` `L719-L731`), code xử lý `#mine` và `#menu`, trong khi [index.html](../../index.html#L27) lại điều hướng tới `dat-ban.html#step-menu` — dễ bị lệch vị trí cuộn khi `renderPreorderDishes()` làm thay đổi chiều cao trang.
   - Listener `storage` (`booking.js` `L734`) gọi `renderMyBookings()` vô điều kiện ngay cả khi `#panel-mine` đang ẩn hoặc người dùng đang gõ dở SĐT vào `#lookup-phone-input` (ghi đè toàn bộ `#mine-header-card`, xóa sạch chữ đang gõ).
   - `updateSummary()` (`L461-L462`) tự động bỏ chọn voucher đang chọn khi giỏ giảm xuống dưới `minOrder`, làm nhánh thông báo lỗi `#voucher-feedback` (`L474-L475`) không bao giờ hiển thị qua `<select>`.
 

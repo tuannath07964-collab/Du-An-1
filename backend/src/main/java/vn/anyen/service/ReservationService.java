@@ -1,7 +1,7 @@
 package vn.anyen.service;
 
 import vn.anyen.model.*;
-import vn.anyen.repository.ReservationRepository;
+import vn.anyen.repository.ReservationStore;
 import java.time.*;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -15,8 +15,8 @@ public final class ReservationService {
         new DiningTable("VIP01","VIP Linh Long",8), new DiningTable("VIP02","VIP Linh Long",10),
         new DiningTable("VIP03","VIP Linh Long",6), new DiningTable("HT01","Hiên Trăng",2),
         new DiningTable("HT02","Hiên Trăng",4), new DiningTable("HT03","Hiên Trăng",6));
-    private final ReservationRepository repository;
-    public ReservationService(ReservationRepository repository) { this.repository = repository; }
+    private final ReservationStore repository;
+    public ReservationService(ReservationStore repository) { this.repository = repository; }
 
     public LocalDateTime arrival(Map<String,String> fields) {
         try {
@@ -27,6 +27,10 @@ public final class ReservationService {
     }
 
     public Reservation reserve(Map<String,String> fields) {
+        return reserve(fields, UUID.randomUUID());
+    }
+
+    public Reservation reserve(Map<String,String> fields, UUID receipt) {
         var slot = arrival(fields);
         if (slot.isBefore(LocalDateTime.now(ZONE).withSecond(0).withNano(0)))
             throw new IllegalArgumentException("Hãy chọn giờ đến trong tương lai.");
@@ -39,6 +43,13 @@ public final class ReservationService {
         if (name.isBlank() || name.length()>100 || !phone.matches("0[0-9]{9}") || phone.equals("0000000000"))
             throw new IllegalArgumentException("Kiểm tra họ tên và số điện thoại 10 chữ số.");
         String requested = fields.getOrDefault("table", "").strip();
+        Reservation replay = repository.find(receipt);
+        if (replay != null) {
+            if (replay.arrival().equals(slot) && replay.guests() == guests &&
+                replay.name().equals(name) && replay.phone().equals(phone) &&
+                (requested.isEmpty() || replay.table().equals(requested))) return replay;
+            throw new IllegalStateException("Idempotency key was already used for a different reservation.");
+        }
         var candidates = TABLES.stream().filter(t -> requested.isEmpty() || t.code().equals(requested))
             .sorted(Comparator.comparingInt(DiningTable::capacity)).toList();
         if (candidates.isEmpty()) throw new IllegalArgumentException("Bàn không hợp lệ.");
@@ -46,7 +57,7 @@ public final class ReservationService {
             throw new IllegalArgumentException("Số khách vượt sức chứa.");
         for (var table : candidates) {
             if (table.capacity() < guests) continue;
-            var row = new Reservation(UUID.randomUUID(), table.code(), slot, guests, name, phone, false);
+            var row = new Reservation(receipt, table.code(), slot, guests, name, phone, false);
             if (repository.reserve(row, STAY)) return row;
         }
         throw new IllegalStateException("Không còn bàn phù hợp trong khung giờ đã chọn.");

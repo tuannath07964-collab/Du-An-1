@@ -2,10 +2,13 @@ package vn.anyen;
 
 import com.sun.net.httpserver.HttpServer;
 import vn.anyen.controller.ReservationController;
+import vn.anyen.repository.PersistenceException;
 import vn.anyen.repository.ReservationRepository;
+import vn.anyen.repository.SqlServerReservationStore;
 import vn.anyen.service.ReservationService;
 import java.net.InetSocketAddress;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class Server {
@@ -17,7 +20,25 @@ public final class Server {
         String key=System.getenv("ANYEN_STAFF_KEY");
         if(key==null || key.isBlank()) throw new IllegalStateException("Khởi động qua backend/run.ps1 để cấp mã nhân viên.");
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",port),0);
-        server.createContext("/api/",new ReservationController(new ReservationService(new ReservationRepository()),key));
+        String databaseUrl = System.getenv("ANYEN_DB_URL");
+        boolean requireDatabase = Boolean.parseBoolean(System.getenv("ANYEN_REQUIRE_DATABASE"));
+        SqlServerDatabase database = null;
+        vn.anyen.repository.ReservationStore repository;
+        String databaseMode;
+        if (databaseUrl != null && !databaseUrl.isBlank()) {
+            database = SqlServerDatabase.connectFromEnvironment();
+            repository = new SqlServerReservationStore(database.dataSource());
+            databaseMode = "sqlserver";
+        } else if (requireDatabase) {
+            throw new IllegalStateException("ANYEN_DB_URL, ANYEN_DB_USER and ANYEN_DB_PASSWORD are required.");
+        } else {
+            repository = new ReservationRepository();
+            databaseMode = "memory-fallback";
+            System.err.println("{\"level\":\"WARN\",\"event\":\"memory_repository_enabled\",\"message\":\"Set ANYEN_REQUIRE_DATABASE=true outside local demo mode.\"}");
+        }
+        SqlServerDatabase databaseForShutdown = database;
+        java.util.function.BooleanSupplier ready = database == null ? () -> true : database::isHealthy;
+        server.createContext("/api/",new ReservationController(new ReservationService(repository),key,databaseMode,ready));
         var pages=Map.of("/","booking.html","/dat-ban.html","booking.html","/admin.html","staff.html",
             "/app.js","app.js","/style.css","style.css","/staff.js","staff.js","/booking.js","booking.js");
         var resources = new java.util.HashMap<String,byte[]>();
@@ -50,8 +71,13 @@ public final class Server {
                 x.getResponseBody().write(bytes);
             } finally { x.close(); }
         });
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(1)));
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(executor);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            server.stop(1);
+            executor.shutdownNow();
+            if(databaseForShutdown!=null) databaseForShutdown.close();
+        }));
         server.start();
         System.out.println("An Yen HTTP 127.0.0.1:"+server.getAddress().getPort());
     }

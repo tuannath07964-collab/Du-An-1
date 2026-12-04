@@ -16,3 +16,6 @@ __pycache__/
 # Blender automatic backups
 *.blend[0-9]*
 /backend/target/
+.env
+.env.*
+!.env.example

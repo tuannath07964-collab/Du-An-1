@@ -1,12 +1,12 @@
 # Báo cáo Kiểm tra Chuyên sâu (Deep Code Audit)
 
 - **Ngày kiểm tra:** 2026-12-02
-- **Quy trình áp dụng:** [audit.md](../.agent/workflows/audit.md)
+- **Quy trình áp dụng:** [audit.md](../../.agent/workflows/audit.md)
 - **Phạm vi kiểm tra:**
-  - Tầng dữ liệu: [anyen-db.js](../frontend/src/js/data/anyen-db.js)
-  - Giao diện dùng chung: [anyen-ui.js](../frontend/src/js/ui/anyen-ui.js)
-  - Kiểm thử đặt bàn & dữ liệu: [check-reservations.cjs](../tests/check-reservations.cjs)
-- **Ngữ cảnh đối chiếu trực tiếp:** [admin.js](../frontend/src/js/pages/admin.js), [booking.js](../frontend/src/js/pages/booking.js), [login.js](../frontend/src/js/pages/login.js), [reservations.js](../frontend/src/js/pages/home/reservations.js), [daylight.css](../frontend/src/css/daylight.css), [anyen-portal.css](../frontend/src/css/anyen-portal.css)
+  - Tầng dữ liệu: [anyen-db.js](../../frontend/src/js/data/anyen-db.js)
+  - Giao diện dùng chung: [anyen-ui.js](../../frontend/src/js/ui/anyen-ui.js)
+  - Kiểm thử đặt bàn & dữ liệu: [check-reservations.cjs](../../tests/check-reservations.cjs)
+- **Ngữ cảnh đối chiếu trực tiếp:** [admin.js](../../frontend/src/js/pages/admin.js), [booking.js](../../frontend/src/js/pages/booking.js), [login.js](../../frontend/src/js/pages/login.js), [reservations.js](../../frontend/src/js/pages/home/reservations.js), [daylight.css](../../frontend/src/css/daylight.css), [anyen-portal.css](../../frontend/src/css/anyen-portal.css)
 - **Trạng thái:** Chỉ kiểm toán và xuất báo cáo, chưa chỉnh sửa mã nguồn.
 
 ---

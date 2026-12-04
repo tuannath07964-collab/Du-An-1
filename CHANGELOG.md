@@ -2,6 +2,13 @@
 
 ## 04/12/2026
 
+- [Added] `POST /api/reservations` hỗ trợ `Idempotency-Key` ổn định qua restart, khóa trùng đồng thời trên SQL Server, đồng thời kiểm thử trường hợp retry đổi payload.
+- [Changed] `/api/ready` xác minh kết nối SQL; Flyway hỗ trợ thông tin đăng nhập migration riêng với kiểm tra cấu hình đồng bộ.
+- [Fixed] Chạy backend và HTTP test bằng JAR Maven đóng gói để bảo đảm JDBC/Flyway/Hikari có trong classpath; script không còn thử biên dịch thiếu dependency bằng `javac`.
+- [Added] Bổ sung migration SQL Server theo ERD 11 thực thể, cùng bảng phiên đăng nhập, ví voucher và idempotency. Thêm HikariCP, Microsoft JDBC Driver và Flyway vào backend.
+- [Added] Backend đặt bàn có SQL Server repository, transaction serializable, row locking theo bàn, persistence sau restart và test SQL integration.
+- [Changed] Backend quầy nhân viên thay `X-Staff-Key` cho mọi API bằng phiên Bearer thu hồi được qua đăng nhập và logout.
+- [Changed] Giai đoạn source audit đã có báo cáo bằng chứng tại `docs/source-code-audit-2026-12-04.md`; các báo cáo audit cũ được chuyển vào `docs/archive/`.
 - [Fixed] Kiểm tra trùng bàn đến từng giây ở ranh giới 120 phút, kể cả qua ngày. Trang đặt bàn chỉ hiển thị sơ đồ khi có khung giờ và hiển thị mã phiếu ngay sau khi đặt thành công.
 - [Fixed] Gắn nhãn cho các trường trong biểu mẫu quản trị. Liên kết đăng nhập từ Lịch hẹn đưa hội viên về đúng lịch sau khi đăng nhập.
 - [Fixed] API Java chuẩn hóa khoảng trắng Unicode trong số điện thoại và trả lỗi 400 bằng tiếng Việt khi dấu phần trăm trong biểu mẫu bị mã hóa sai.
