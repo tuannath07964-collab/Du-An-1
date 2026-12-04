@@ -9,7 +9,6 @@
     // Entity modal state
     let modalTableName = 'MON_AN';
     let modalRecordId = null;
-    let activeAdvTable = 'HOA_DON';
 
     // Friendly Vietnamese labels for Admin forms (keeping exact DB column keys underneath)
     const FRIENDLY_FIELD_LABELS = {
@@ -131,12 +130,11 @@
       AnyenUI.bindTopNavEvents(function () {
         currentView = 'map';
         ordersStatusFilter = 'ALL';
-        activeAdvTable = 'HOA_DON';
-        window.__viewPickedManually = false;
-        ['orders-search', 'cust-search', 'adv-search', 'gate-email', 'gate-password'].forEach(function (id) {
+        ['orders-search', 'cust-search', 'gate-email', 'gate-password'].forEach(function (id) {
           const el = document.getElementById(id);
           if (el) el.value = '';
         });
+        closeFormModal();
         closeInvoiceDrawer();
         bootWorkspace();
       });
@@ -170,22 +168,7 @@
       document.getElementById('sidebar-user-name').textContent = ctx.displayName;
       document.getElementById('sidebar-user-sub').textContent = ctx.nhanVien ? ctx.nhanVien.chuc_vu : ctx.account.email;
 
-      const isAdmin = ctx.roleGroup === 'ADMIN';
-      document.getElementById('admin-only-tools').classList.toggle('hidden', !isAdmin);
-
-      // Default entry view: Staff -> map (Sơ đồ bàn), Admin -> dashboard (Tổng quan)
-      if (!['map', 'orders', 'customers', 'dashboard', 'catalog', 'staff', 'advanced'].includes(currentView)) {
-        currentView = isAdmin ? 'dashboard' : 'map';
-      }
-      if (!isAdmin && ['dashboard', 'catalog', 'staff', 'advanced'].includes(currentView)) {
-        currentView = 'map';
-      }
-      if (isAdmin && currentView === 'map' && !window.__viewPickedManually) {
-        currentView = 'dashboard';
-      }
-
-      renderSidebarNav();
-      switchWorkspaceView(currentView, true);
+      switchWorkspaceView(currentView);
     }
 
     const pageState = new Map();
@@ -211,22 +194,24 @@
     let searchTimer;
     function scheduleSearch(render) { clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); }
 
-    function renderSidebarNav() {
-      const ctx = AnyenDB.getSessionContext();
-      const isAdmin = ctx.roleGroup === 'ADMIN';
-      const items = [
-        { id: 'dashboard', label: 'Tổng quan doanh thu', icon: 'dashboard', adminOnly: true },
-        { id: 'map', label: 'Sơ đồ Bàn & Tiếp đón', icon: 'map', adminOnly: false },
-        { id: 'orders', label: 'Đơn đặt bàn & Hóa đơn', icon: 'receipt', adminOnly: false },
-        { id: 'customers', label: 'Khách hàng', icon: 'users', adminOnly: false },
-        { id: 'catalog', label: 'Thực đơn & Bàn', icon: 'utensils', adminOnly: true },
-        { id: 'staff', label: 'Nhân sự & Phân quyền', icon: 'shield', adminOnly: true }
-      ].filter(function (i) { return !i.adminOnly || isAdmin; });
+    function workspaceItems(role) {
+      const entries = [
+        {id:'dashboard', label:'Tổng quan doanh thu', icon:'dashboard', roles:['ADMIN']},
+        {id:'map', label:'Sơ đồ bàn & Tiếp đón', icon:'map', roles:['STAFF']},
+        {id:'orders', label:'Đơn đặt bàn & Hóa đơn', icon:'receipt', roles:['ADMIN','STAFF']},
+        {id:'customers', label:'Khách hàng', icon:'users', roles:['STAFF']},
+        {id:'catalog', label:'Thực đơn & Bàn', icon:'utensils', roles:['ADMIN']},
+        {id:'staff', label:'Nhân sự & Phân quyền', icon:'shield', roles:['ADMIN']}
+      ];
+      return entries.filter(item => item.roles.includes(role));
+    }
 
+    function renderSidebarNav() {
+      const items = workspaceItems(AnyenDB.getSessionContext().roleGroup);
       document.getElementById('sidebar-nav').innerHTML = items.map(function (item) {
         const active = item.id === currentView;
         return `
-          <button type="button" onclick="window.__viewPickedManually=true; switchWorkspaceView('${item.id}')"
+          <button type="button" onclick="switchWorkspaceView('${item.id}')"
                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                     active
                       ? 'bg-[#88f9c0] text-[#0b140e] font-semibold shadow-md shadow-[#88f9c0]/15'
@@ -241,20 +226,14 @@
 
     function switchWorkspaceView(viewId, isInitial) {
       const ctx = AnyenDB.getSessionContext();
-      if (ctx.roleGroup !== 'ADMIN' && ['dashboard', 'catalog', 'staff', 'advanced'].includes(viewId)) {
-        viewId = 'map';
-      }
+      const allowed = workspaceItems(ctx.roleGroup);
+      if (!allowed.length) return;
+      if (!allowed.some(item => item.id === viewId)) viewId = allowed[0].id;
       currentView = viewId;
-      ['map', 'orders', 'customers', 'dashboard', 'catalog', 'staff', 'advanced'].forEach(function (v) {
+      ['map', 'orders', 'customers', 'dashboard', 'catalog', 'staff'].forEach(function (v) {
         const el = document.getElementById('view-' + v);
         if (el) el.classList.toggle('hidden', v !== viewId);
       });
-      const advBtn = document.getElementById('nav-btn-advanced');
-      if (advBtn) {
-        advBtn.className = viewId === 'advanced'
-          ? 'w-full px-3 py-2 text-xs justify-start rounded-xl font-semibold flex items-center bg-[#88f9c0] text-[#0b140e] shadow-md shadow-[#88f9c0]/15 cursor-pointer'
-          : 'ay-btn-ghost w-full px-3 py-2 text-xs justify-start';
-      }
       if (!isInitial) renderSidebarNav();
 
       if (viewId === 'map') renderFloorMap();
@@ -263,10 +242,6 @@
       if (viewId === 'dashboard') renderDashboardView();
       if (viewId === 'catalog') renderCatalogView();
       if (viewId === 'staff') renderStaffView();
-      if (viewId === 'advanced') {
-        renderAdvTabs();
-        renderAdvancedTable();
-      }
     }
 
     // =======================================================================
@@ -287,32 +262,6 @@
     // =======================================================================
     // VIEW 5: THỰC ĐƠN & BÀN (ADMIN CATALOG)
     // =======================================================================
-    function confirmResetDatabase() {
-      AnyenUI.openConfirmDialog({
-        title: 'Khôi phục dữ liệu mẫu ban đầu',
-        message: 'Toàn bộ dữ liệu sẽ được đặt lại về trạng thái mẫu khởi đầu của An Yên. Tiếp tục?',
-        okLabel: 'Khôi phục mặc định',
-        onConfirm: function () {
-          AnyenDB.resetDB();
-          AnyenUI.showToast('Đã khôi phục dữ liệu mẫu An Yên');
-          refreshAllActiveViews();
-        }
-      });
-    }
-
-    function exportDatabaseJson() {
-      if (AnyenDB.getSessionContext().roleGroup !== 'ADMIN') return;
-      const dataStr = JSON.stringify(AnyenDB.getDB(), null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `anyen-backup-${AnyenDB.formatDate(new Date())}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      AnyenUI.showToast('Đã tải file sao lưu JSON');
-    }
-
     function refreshAllActiveViews() {
       if (currentView === 'map') renderFloorMap();
       if (currentView === 'orders') renderOrdersView();
@@ -320,15 +269,12 @@
       if (currentView === 'dashboard') renderDashboardView();
       if (currentView === 'catalog') renderCatalogView();
       if (currentView === 'staff') renderStaffView();
-      if (currentView === 'advanced') {
-        renderAdvTabs();
-        renderAdvancedTable();
-      }
     }
 
     bootWorkspace();
     window.addEventListener('storage', event => {
-      if (event.key === AnyenDB.SESSION_KEY || event.key === null) { closeInvoiceDrawer(); bootWorkspace(); }
+      if (event.key === AnyenDB.SESSION_KEY || event.key === null) { closeFormModal(); closeInvoiceDrawer(); bootWorkspace(); }
+      else if (event.key === ownerKey && currentView === 'staff') renderStaffView();
       else if (event.key === AnyenDB.STORAGE_KEY) { bootWorkspace(); if (openDrawerHoaDonId) renderInvoiceDrawerBody(); }
     });
 

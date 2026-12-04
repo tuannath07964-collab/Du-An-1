@@ -69,11 +69,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label for="res-date" class="block text-xs text-[#f4d9a0] mb-1.5 font-medium">Ngày dùng bữa</label>
-              <input id="res-date" type="date" class="ay-input" onchange="handleDateTimeChange()" />
+              <input id="res-date" type="date" form="reservation-form" required class="ay-input" />
             </div>
             <div>
               <label for="res-time" class="block text-xs text-[#f4d9a0] mb-1.5 font-medium">Giờ dự kiến đến</label>
-              <select id="res-time" class="ay-select" onchange="handleDateTimeChange()">
+              <select id="res-time" form="reservation-form" required class="ay-select">
                 <option value="11:30">11:30 (Trưa)</option>
                 <option value="12:30">12:30 (Trưa)</option>
                 <option value="17:30">17:30 (Chiều tối)</option>
@@ -86,7 +86,7 @@
             </div>
             <div>
               <label for="res-guests" class="block text-xs text-[#f4d9a0] mb-1.5 font-medium">Số người</label>
-              <select id="res-guests" class="ay-select" onchange="handleGuestsChange()">
+              <select id="res-guests" class="ay-select">
                 <option value="1">1 khách</option>
                 <option value="2">2 khách</option>
                 <option value="3">3 khách</option>

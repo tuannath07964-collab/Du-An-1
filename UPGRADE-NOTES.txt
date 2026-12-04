@@ -35,6 +35,10 @@ Khi nâng cấp, mỗi phiếu cũ được cấp mã tra cứu và sao chép t�
 5. Không có thay đổi schema SQL hay lệnh SQL bắt buộc để nâng cấp. Nút xuất trong cổng hội viên tạo INSERT theo cú pháp SQL Server cho tài khoản hội viên mới.
 6. Các bản HTML lịch sử và .blend1 đã được nén vào archive/checkpoints.tar.xz. Kiểm tra SHA-256 từng tệp trước và sau khi đóng gói. Lịch sử Git trước thay đổi vẫn còn.
 
-Chi tiết từng phát hiện và phạm vi kiểm thử nằm trong docs/bao-cao-kiem-tra-code.md.
+Kết quả kiểm thử lỗi qua giao thừa và tài khoản dùng lại ID 6 nằm trong docs/TASKS.md, mục bao-cao-kiem-tra-code.
 
 03/12/2026 — Giữ khóa dữ liệu cũ. Hội viên có mật khẩu cũ được nâng cấp sau lần đăng nhập hợp lệ. Công cụ xuất chỉ nhận mật khẩu đã băm và chỉ có ở Cổng điều hành dành cho quản trị viên. Không chạy SQL khi nâng cấp.
+
+04/12/2026 — Cập nhật dat-ban.html cùng các script đi kèm trong frontend/src/js/, bao gồm trình phát nhạc dùng chung. Các tab đang mở cần tải lại trang để nhận bản mới. Danh sách nhạc cá nhân dùng lại IndexedDB anyen-music. Giữ nguyên địa chỉ, cổng và hồ sơ trình duyệt đang dùng. Giờ nhận bàn trên phiếu có giây được tính đủ 120 phút. Phiếu cũ có giờ không hợp lệ giữ bàn trong ngày ghi trên phiếu. Khách lưu mã hiển thị trên phiếu và tra bằng số điện thoại đã đặt. ERD hiện hành nằm tại docs/erd-11-thuc-the.png. Các thay đổi dùng lại dữ liệu trình duyệt, không cần chạy SQL. Với backend Java thử nghiệm, biên dịch lại từ mã nguồn và khởi động lại để nhận thay đổi xử lý biểu mẫu. Máy chủ thử nghiệm lưu đơn trong RAM, nên khởi động lại sau khi buổi thử kết thúc.
+
+04/12/2026 — Bản trình diễn đã gỡ công cụ xuất SQL khỏi Cổng điều hành. Trước buổi trình diễn, chủ quán mở Nhân sự & Phân quyền trên trình duyệt sẽ sử dụng và thiết lập mật khẩu xác nhận. Nhập lại mật khẩu này mỗi lần lưu hồ sơ nhân viên hoặc thay đổi quyền truy cập. Không cần chạy SQL cho thay đổi này.

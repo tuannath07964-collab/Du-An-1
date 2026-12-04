@@ -13,15 +13,15 @@
       const time = document.getElementById('res-time');
       date.min = today;
       for (const opt of time.options) opt.disabled = date.value === today && opt.value < now.toTimeString().slice(0,5);
-      if (time.selectedOptions[0]?.disabled) time.value = Array.from(time.options).find(opt => !opt.disabled)?.value || '';
+      if (!time.value || time.selectedOptions[0].disabled) time.value = Array.from(time.options).find(opt => !opt.disabled)?.value || '';
     }
 
-    function handleDateTimeChange() {
+    function handleSlotChange() {
       refreshTimeOptions();
       const slot = getSelectedSlot();
-      const tables = AnyenDB.getVisibleRowsForTable('BAN');
+      const tables = AnyenDB.getBookableTables();
       const current = tables.find(function (b) { return Number(b.id) === Number(selectedBanId); });
-      if (!current || current.trang_thai === 'Bảo trì' || Number(current.suc_chua) < slot.guests || !AnyenDB.isTableFree(current.id, slot.ngayDat, slot.gioDen)) {
+      if (!current || Number(current.suc_chua) < slot.guests || !AnyenDB.isTableFree(current.id, slot.ngayDat, slot.gioDen)) {
         const auto = AnyenDB.pickAvailableTable(slot.guests, null, slot.ngayDat, slot.gioDen);
         selectedBanId = auto ? Number(auto.id) : null;
       }
@@ -29,9 +29,13 @@
       updateSummary();
     }
 
-    function handleGuestsChange() {
-      handleDateTimeChange();
+    for (const id of ['res-date', 'res-time', 'res-guests']) {
+      document.getElementById(id).addEventListener('change', handleSlotChange);
     }
+    document.getElementById('booking-zones-list').addEventListener('click', event => {
+      const button = event.target.closest('button[data-table-id]');
+      if (button) selectTableCard(Number(button.dataset.tableId));
+    });
 
     function findActiveInvoiceForTable(banId, ngayDat, gioDen) {
       if (ngayDat && gioDen) {
@@ -221,13 +225,18 @@
       const tables = AnyenDB.getVisibleRowsForTable('BAN');
       const slot = getSelectedSlot();
 
+      const container = document.getElementById('booking-zones-list');
+      if (!slot.ngayDat || !slot.gioDen || slot.ngayDat < document.getElementById('res-date').min) {
+        selectedBanId = null;
+        container.textContent = 'Vui lòng chọn ngày và khung giờ còn nhận đặt bàn.';
+        return;
+      }
       if (!selectedBanId) {
         const def = AnyenDB.pickAvailableTable(slot.guests, null, slot.ngayDat, slot.gioDen);
         selectedBanId = def ? def.id : null;
       }
 
       const occupied = AnyenDB.slotInvoices(slot.ngayDat, slot.gioDen);
-      const container = document.getElementById('booking-zones-list');
       container.innerHTML = zones.map(function (zone) {
         const zoneTables = tables.filter(function (t) { return Number(t.khu_vuc_id) === Number(zone.id); });
         return `
@@ -250,7 +259,7 @@
                 const statusLabel = conflict ? state.label + ' (' + String(conflict.gio_den).slice(0, 5) + ')' : state.label;
 
                 return `
-                  <button type="button" ${isMaint ? 'disabled' : `onclick="selectTableCard(${tb.id})"`}
+                  <button type="button" ${isMaint ? 'disabled' : `data-table-id="${Number(tb.id)}"`}
                           class="text-left rounded-xl p-3 border transition relative ${
                             isSelected && !conflict
                               ? 'bg-[#88f9c0]/20 border-[#88f9c0] shadow-[0_0_18px_rgba(136,249,192,0.22)]'

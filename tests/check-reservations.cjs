@@ -142,6 +142,26 @@ test('table map and reservations share the two-hour boundary across New Year', a
   assert.ok(api.createReservation({ ...next, gio_den: '01:30' }).ok);
 });
 
+test('table holds preserve arrival seconds and handle a malformed legacy time', () => {
+  const storage = new Map();
+  const api = openDatabase(storage);
+  const request = { ngay_dat: '2098-12-31', gio_den: '23:30:45', so_nguoi: 2, so_dien_thoai: '0909876543' };
+  const first = api.createReservation(request);
+  assert.ok(first.ok, first.error);
+  const next = { ...request, ban_id: first.ban.id, ngay_dat: '2099-01-01' };
+  const overlap = api.createReservation({ ...next, gio_den: '01:30:44' });
+  assert.equal(overlap.ok, false);
+  assert.match(overlap.error, /2098-12-31 lúc 23:30:45/);
+  assert.ok(api.createReservation({ ...next, gio_den: '01:30:45' }).ok);
+
+  const saved = JSON.parse(storage.get(api.STORAGE_KEY));
+  saved.HOA_DON.find(invoice => invoice.id === first.hoaDon.id).gio_den = '99:99';
+  storage.set(api.STORAGE_KEY, JSON.stringify(saved));
+  const reopened = openDatabase(storage);
+  assert.equal(reopened.tableMapState(first.ban, request.ngay_dat, '12:00').invoice?.id, first.hoaDon.id);
+  assert.equal(reopened.createReservation({ ...request, ban_id: first.ban.id, gio_den: '12:00' }).ok, false);
+});
+
 test('a member reusing demo ID 6 remains in the registered list and SQL export after reload', async () => {
   const storage = new Map();
   let api = openDatabase(storage);

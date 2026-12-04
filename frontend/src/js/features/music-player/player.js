@@ -135,6 +135,7 @@
       document.body.classList.toggle("mu-expanded", v);
       LS.set("anyen.dockOpen", v);
       if (!v) setPanel(false);
+      else queueFrame();
     }
     if (fab) {
       fab.addEventListener("click", () => setDockOpen(!dockOpen));
@@ -145,7 +146,7 @@
     function persistFail() {
       if (warnedDb) return;
       warnedDb = true;
-      say("Không lưu được trên thiết bị này, bài sẽ mất khi tải lại trang");
+      say("Thay đổi thư viện chỉ áp dụng trong tab này vì thiết bị không lưu được dữ liệu.");
     }
     /* ---------- cover art: read it from the audio file itself (ID3 / FLAC / MP4), else draw one ---------- */
     const readCover = window.AnyenReadCover;
@@ -515,9 +516,8 @@
       const j = nextIndex(auto);
       if (j < 0) {
         audio.pause();
-        try {
-          audio.currentTime = 0;
-        } catch (e) {}
+        if (tracks.length) load(0, false, true);
+        saveMusicSync();
         return;
       }
       load(j, true);
@@ -545,59 +545,73 @@
         if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
       }
     }
-    function removeAt(i) {
-      const t = tracks[i];
-      if (!t || t.bundled) return;
-      const was = playing,
-        wasCur = i === cur;
-      releaseTrack(t);
-      DB.del(t.id).catch(() => {});
-      tracks.splice(i, 1);
-      if (wasCur) {
+    function replaceTracks(next, fallbackIndex = cur) {
+      const active = tracks[cur];
+      const wasPlaying = !audio.paused;
+      const retained = new Set(next);
+      for (const track of tracks) {
+        if (!retained.has(track)) releaseTrack(track);
+      }
+      tracks = next;
+      cur = tracks.indexOf(active);
+      if (active && cur < 0) {
         audio.pause();
         audio.removeAttribute("src");
-        try {
-          audio.load();
-        } catch (e) {}
-        cur = -1;
-        if (tracks.length) load(Math.min(i, tracks.length - 1), was, true);
+        audio.load();
+        if (tracks.length) load(Math.min(fallbackIndex, tracks.length - 1), wasPlaying, true);
         else {
           resetNow();
           setPlaying(false);
         }
-      } else if (i < cur) cur--;
+      }
       renderList();
+    }
+
+    const libraryKey = "anyen.musicLibraryChanged";
+    let libraryRevision = 0;
+
+    async function refreshLibrary() {
+      const revision = ++libraryRevision;
+      await libraryReady;
+      let records;
+      try {
+        records = await DB.all();
+      } catch {
+        return; // The current tab can still play its in-memory tracks.
+      }
+      if (revision !== libraryRevision) return;
+      const byId = new Map(tracks.map(track => [track.id, track]));
+      const next = tracks.filter(track => track.bundled || track.localOnly);
+      for (const rec of records) {
+        const track = byId.get(rec.id);
+        if (!track?.localOnly) next.push(track || mk(rec));
+      }
+      next.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+      replaceTracks(next);
+    }
+
+    function libraryChanged() {
+      LS.set(libraryKey, Date.now().toString(36) + Math.random().toString(36));
+      refreshLibrary();
+    }
+
+    function removeAt(i) {
+      const track = tracks[i];
+      if (!track || track.bundled) return;
+      ++libraryRevision;
+      replaceTracks(tracks.filter(t => t !== track));
+      DB.del(track.id).then(libraryChanged, persistFail);
       saveMusicSync();
     }
+
     function clearAll() {
-      const hadCustom = tracks.some((t) => !t.bundled);
-      if (!hadCustom) {
+      if (!tracks.some(track => !track.bundled)) {
         say("Không có bài tự thêm để xóa");
         return;
       }
-      const curTrack = tracks[cur] || null,
-        was = playing;
-      tracks.forEach((t) => {
-        if (!t.bundled) releaseTrack(t);
-      });
-      tracks = tracks.filter((t) => t.bundled);
-      DB.clear().catch(() => {});
-      if (curTrack && curTrack.bundled) {
-        cur = tracks.indexOf(curTrack);
-      } else {
-        audio.pause();
-        audio.removeAttribute("src");
-        try {
-          audio.load();
-        } catch (e) {}
-        cur = -1;
-        if (tracks.length) load(0, was, true);
-        else {
-          resetNow();
-          setPlaying(false);
-        }
-      }
-      renderList();
+      ++libraryRevision;
+      replaceTracks(tracks.filter(track => track.bundled), 0);
+      DB.clear().then(libraryChanged, persistFail);
       saveMusicSync();
       say("Đã xóa nhạc tự thêm");
     }
@@ -613,6 +627,7 @@
         say("Hãy chọn file nhạc (mp3, m4a, wav, flac, ogg…)");
         return;
       }
+      await libraryReady;
       let added = 0, rejected = 0, firstTrack;
       for (const f of arr) {
         if (tracks.some(t => t.name === f.name && t.size === f.size)) continue;
@@ -632,10 +647,14 @@
             blob: f,
           },
           t = mk(rec);
+        t.localOnly = true;
         tracks.push(t);
         if (!firstTrack) firstTrack = t;
         added++;
-        DB.put(rec).catch(persistFail);
+        DB.put(rec).then(() => {
+          t.localOnly = false;
+          libraryChanged();
+        }, persistFail);
       }
       if (!added) {
         say(rejected ? "Trình duyệt không đọc được tệp âm thanh." : "Những bài này đã có trong danh sách");
@@ -694,7 +713,11 @@
     audio.addEventListener("error", () => {
       if (cur < 0) return;
       say("Không đọc được file này");
-      if (tracks.length > 1) setTimeout(() => next(true), 700);
+      const failedTrack = tracks[cur];
+      const following = cur + 1;
+      if (following < tracks.length) setTimeout(() => {
+        if (audio.error && tracks[cur] === failedTrack) load(following, true);
+      }, 700);
     });
     seek.addEventListener("input", () => {
       seeking = true;
@@ -743,6 +766,7 @@
       say(bRep.getAttribute("aria-label"));
     });
     window.addEventListener("storage", event => {
+      if (event.key === libraryKey) refreshLibrary();
       if (!event.key || event.key === "anyen.vol") {
         volume = clamp(Number(LS.get("anyen.vol", 0.8)), 0, 1);
         applyVolume();
@@ -943,13 +967,13 @@
       bass += (b / 6 - bass) * Math.min(1, dt * 10);
     }
     function queueFrame() {
-      if (framePending || document.hidden) return;
+      if (framePending || document.hidden || !dockOpen) return;
       framePending = true;
       requestAnimationFrame(loop);
     }
     function loop(nowT) {
       framePending = false;
-      if (document.hidden || !G) return;
+      if (document.hidden || !dockOpen || !G) return;
       let mx = 0;
       for (let i = 0; i < G.n; i++) if (bars.h[i] > mx) mx = bars.h[i];
       if (!playing && u === uT && mx < 0.004 && !dirty)
@@ -1036,7 +1060,7 @@
       const sp = savedIndex >= 0 && !!st?.playing;
       load(idx, sp, true, rt);
     }
-    fetch("music/playlist.json", {signal: globalThis.AbortSignal?.timeout?.(8000)})
+    const libraryReady = fetch("music/playlist.json", {signal: globalThis.AbortSignal?.timeout?.(8000)})
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((data) => {
         const pl = Array.isArray(data)
@@ -1052,12 +1076,12 @@
             p,
           ),
         );
-        DB.all()
+        return DB.all()
           .then((rs) => initTracks(mergeBundled(rs, bundled)))
           .catch(() => initTracks(bundled));
       })
       .catch(() => {
-        DB.all()
+        return DB.all()
           .then((rs) => initTracks(mergeBundled(rs)))
           .catch(() => initTracks(BUNDLED_FB));
       });

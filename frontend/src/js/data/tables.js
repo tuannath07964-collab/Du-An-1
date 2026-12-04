@@ -1,5 +1,5 @@
 'use strict';
-window.AnyenTables = function ({ getDB, DINING_MINUTES, timeToMinutes, isValidDateStr, isValidTimeStr }) {
+window.AnyenTables = function ({ getDB, DINING_MINUTES, isValidDateStr, isValidTimeStr }) {
   function getBookableTables() {
     const store = getDB();
     const activeZones = (store.KHU_VUC || [])
@@ -10,21 +10,24 @@ window.AnyenTables = function ({ getDB, DINING_MINUTES, timeToMinutes, isValidDa
     });
   }
 
-  // ISO date-only strings use UTC midnight, independent of the device's time zone.
-  function bookingMinute(date, time) {
-    return Date.parse(date + 'T00:00:00Z') / 60000 + timeToMinutes(time);
+  const diningMilliseconds = DINING_MINUTES * 60_000;
+
+  // Compare restaurant wall-clock times independently of the device's time zone.
+  function bookingTimestamp(date, time) {
+    if (!isValidTimeStr(time)) return NaN;
+    return Date.parse(`${date}T${time}Z`);
   }
 
   const priority = new Map([['Đang phục vụ', 0], ['Đã xác nhận', 1], ['Chờ xác nhận', 2]]);
   function slotInvoices(date, time, excludeId) {
-    const start = time == null ? null : bookingMinute(date, time);
+    const start = time == null ? null : bookingTimestamp(date, time);
     const byTable = new Map();
     for (const invoice of getDB().HOA_DON) {
       if (!priority.has(invoice.trang_thai) || (excludeId && Number(invoice.id) === Number(excludeId))) continue;
-      const arrival = bookingMinute(invoice.ngay_dat, invoice.gio_den);
+      const arrival = bookingTimestamp(invoice.ngay_dat, invoice.gio_den);
       const overlaps = start === null || !Number.isFinite(arrival)
         ? invoice.ngay_dat === date
-        : Math.abs(arrival - start) < DINING_MINUTES;
+        : Math.abs(arrival - start) < diningMilliseconds;
       if (!overlaps) continue;
       const id = Number(invoice.ban_id);
       const previous = byTable.get(id);

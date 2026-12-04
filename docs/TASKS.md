@@ -298,8 +298,8 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 
 ## Quyết định và công việc còn mở
 
-- Đã nhận và thực hiện hai quyết định của chủ dự án ngày 03/12. Xuất SQL chỉ dành cho quản trị viên. Hóa đơn 0 đồng được cộng 0 điểm.
-- Cần người dùng phê duyệt (ARC). Chọn cơ chế xác thực máy chủ, lưu bền và ánh xạ các trường mở rộng trước khi kết nối Java với cơ sở dữ liệu. Mô hình hiện tại và SQL mẫu được giữ nguyên.
+- Hóa đơn 0 đồng được cộng 0 điểm. Quyết định ngày 03/12 về xuất SQL đã được thay thế khi chốt bản trình diễn. Cổng điều hành đã gỡ điểm vào chức năng này.
+- Cần người dùng phê duyệt (ARC). Chọn cơ chế xác thực máy chủ, lưu bền và ánh xạ các trường mở rộng trước khi kết nối Java với cơ sở dữ liệu. Mô hình hiện hành là [ERD 11 thực thể](erd-11-thuc-the.png). Chủ dự án xác nhận ngày 04/12 đã bỏ tệp SQL mẫu cũ.
 - Cần người dùng phê duyệt (DEL). Xóa cache, tài sản, chuyển hướng cũ, icon và chức năng thử nghiệm là những đề xuất có điều kiện.
 - Chưa thực hiện. Xác định chính sách giờ mở cửa, thời hạn lưu phiếu và cách thu hồi khóa nhân viên trước khi bật các giới hạn này cho người dùng.
 - Chưa kiểm chứng trên thiết bị vật lý. Các dòng theo nhóm chỉ phản ánh hành vi có bằng chứng nêu trên. Đã đo tương phản bằng axe-core và mô phỏng khung 390 px. Chưa kiểm thử trên thiết bị cảm ứng vật lý.
@@ -334,3 +334,23 @@ Các mục chưa nghiệm thu toàn bộ gồm tương phản trên nền hình 
 - UI4, DB4. Sơ đồ bàn, tra bàn trống và danh sách đơn tái sử dụng kết quả tra lịch, khu vực và số món trong cùng một lần render. Phạm vi dữ liệu chỉ tồn tại trong lần hiển thị hiện tại.
 
 - REF và UI4. Danh sách đơn, bộ lọc trạng thái, các nút chỉnh món và danh mục thực đơn dùng sự kiện của phần tử chứa. Kiểm thử Edge bấm thêm/xóa món, đổi bộ lọc, mở/đóng phiếu và tra cứu mã phiếu qua biểu mẫu.
+
+## Điều chỉnh phạm vi bản trình diễn
+
+Mục tiêu hiện tại là nộp bài và trình diễn tại quán. Các đề xuất triển khai công khai, đo tải và tích hợp cho bản thương mại được để lại cho giai đoạn sau.
+
+- Menu nhân viên gồm tiếp đón, đơn hàng, khách hàng. Menu quản trị gồm doanh thu, đơn hàng, thực đơn/bàn và nhân sự.
+- Yêu cầu mới thay thế vị trí xuất SQL trước đây. Đã gỡ màn hình 11 bảng cùng tải JSON, khôi phục mẫu và điểm vào xuất SQL khỏi cổng trình diễn.
+- Hồ sơ và tài khoản nội bộ cần xác nhận mật khẩu riêng trước mỗi lần lưu. Chủ quán thiết lập lần đầu trên trình duyệt trình diễn.
+
+- Kiểm thử hồi quy Edge xác nhận quyền theo menu, công cụ kỹ thuật vắng mặt và yêu cầu xác nhận khi đổi trạng thái tài khoản hoặc sửa hồ sơ nhân viên.
+
+## Xác minh ngày 04/12/2026
+
+- DB4. Thử bàn đặt lúc 23:30:45 qua nửa đêm. Đơn lúc 01:30:44 bị từ chối và đơn lúc 01:30:45 được chấp nhận. Bản ghi cũ có giờ sai vẫn giữ bàn trong ngày ghi trên phiếu.
+- UI1, UI2. Sơ đồ chờ khách chọn ngày và giờ còn nhận bàn. Khi chuyển sang ngày còn chỗ, trang tự chọn một khung giờ hợp lệ. Khách đọc được mã ngay sau khi gửi biểu mẫu và dùng mã cùng số điện thoại để tìm lại phiếu. Liên kết đăng nhập trong Lịch hẹn giữ đích quay về mục này.
+- UI3, UI4, REF. Trường nhập và hộp chọn trong biểu mẫu quản trị dùng nhãn liên kết trực tiếp. Thay đổi ngày, giờ và số khách dùng chung một hàm. Nhấn thẻ bàn được xử lý tại phần tử chứa sơ đồ.
+- J1, J2. Thử số điện thoại có khoảng trắng Unicode và biểu mẫu sai mã hóa. API trả 201 cho đơn hợp lệ và 400 kèm thông báo tiếng Việt cho lỗi mã hóa. Đã chạy kiểm thử HTTP trên JAR đóng gói từ mã nguồn bằng Maven và JDK 21.
+- M2. Thử trên Edge với MP3 thật qua HTTP. Khi thu gọn trình phát, phần hiển thị phổ dừng vẽ. Khi phát tuần tự tới hết bài cuối và tắt chế độ lặp, trình phát dừng ở bài đầu.
+- M2. Trên hai tab HTTP cùng địa chỉ, thêm và xóa bài ở một tab làm mới danh sách của tab kia. Bài đang chọn giữ vị trí 4 giây nếu vẫn còn, hoặc chuyển sang bài đi kèm nếu đã bị xóa. Khi IndexedDB bị tắt, cả nhạc đi kèm và tệp thêm trong phiên vẫn phát được.
+- QA. Chạy chung ba tệp kiểm thử trên Node.js, JDK 21 và Edge. Đạt 32/32 mục (17 mục dữ liệu và UI dùng chung, 5 mục HTTP Java, 10 mục trình duyệt). Các trang chính chạy cả từ tệp và qua HTTP. Luồng khách gửi biểu mẫu đặt bàn, tra phiếu và đăng nhập từ mục Lịch hẹn đã chạy ở cả hai chế độ.

@@ -1,5 +1,10 @@
     function openEntityModal(tableName, recordId) {
       const isEdit = recordId !== null;
+      if (needsOwnerConfirmation(tableName) && !ownerCredential()) {
+        AnyenUI.showToast('Chủ quán cần thiết lập mật khẩu xác nhận ở mục Nhân sự.', 'warn');
+        document.querySelector('#owner-setup input')?.focus();
+        return;
+      }
       if (isEdit && !AnyenDB.canUpdateInTable(tableName)) {
         AnyenUI.showToast('Bạn không có quyền chỉnh sửa bảng này.', 'error');
         return;
@@ -31,15 +36,19 @@
         const star = (f.required && !(isPassField && isEdit)) ? '<span class="text-rose-400">*</span>' : '';
 
         if (f.key === 'FK') {
-          const refRows = store[f.refTable] || [];
+          let refRows = store[f.refTable] || [];
+          if (tableName === 'TAI_KHOAN' && f.col === 'vai_tro_id') {
+            refRows = refRows.filter(role => ['STAFF','ADMIN'].includes(AnyenDB.getRoleGroup(role.ten_vai_tro)));
+          }
+          if (tableName === 'NHAN_VIEN' && f.col === 'tai_khoan_id') refRows = refRows.filter(isInternalAccount);
           const opts = refRows.map(function (r) {
             return `<option value="${r.id}" ${Number(val) === Number(r.id) ? 'selected' : ''}>${AnyenDB.escapeHtml(r[f.refLabel] ?? r.id)}</option>`;
           }).join('');
           const nullOpt = f.nullable ? `<option value="" ${!val ? 'selected' : ''}>— Không chọn —</option>` : `<option value="" disabled ${!val ? 'selected' : ''}>— Chọn ${label} —</option>`;
           return `
             <div class="space-y-1">
-              <label class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
-              <select name="${f.col}" ${reqAttr} class="ay-select text-xs">${nullOpt}${opts}</select>
+              <label for="entity-${f.col}" class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
+              <select id="entity-${f.col}" name="${f.col}" ${reqAttr} class="ay-select text-xs">${nullOpt}${opts}</select>
             </div>
           `;
         }
@@ -47,8 +56,8 @@
         if (Array.isArray(f.options)) {
           return `
             <div class="space-y-1">
-              <label class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
-              <select name="${f.col}" ${reqAttr} class="ay-select text-xs">
+              <label for="entity-${f.col}" class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
+              <select id="entity-${f.col}" name="${f.col}" ${reqAttr} class="ay-select text-xs">
                 ${f.options.map(function (o) { return `<option value="${AnyenDB.escapeHtml(o)}" ${String(val || f.options[0]) === o ? 'selected' : ''}>${AnyenDB.escapeHtml(o)}</option>`; }).join('')}
               </select>
             </div>
@@ -59,7 +68,7 @@
           const checked = isEdit ? Boolean(val) : true;
           return `
             <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
-              <input type="checkbox" name="${f.col}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#88f9c0]" />
+              <input type="checkbox" id="entity-${f.col}" name="${f.col}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#88f9c0]" />
               <span class="font-medium text-[#f4d9a0]">${label}</span>
             </label>
           `;
@@ -71,8 +80,8 @@
             : (val ? String(val).slice(0, 5) : (f.required ? '18:30' : ''));
           return `
             <div class="space-y-1">
-              <label class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
-              <input type="${f.type}" ${f.type === 'time' ? 'step="1"' : ''} name="${f.col}" value="${AnyenDB.escapeHtml(String(v))}" ${reqAttr} class="ay-input text-xs" />
+              <label for="entity-${f.col}" class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
+              <input type="${f.type}" ${f.type === 'time' ? 'step="1"' : ''} id="entity-${f.col}" name="${f.col}" value="${AnyenDB.escapeHtml(String(v))}" ${reqAttr} class="ay-input text-xs" />
             </div>
           `;
         }
@@ -84,8 +93,8 @@
           else if (['gia', 'diem_tich_luy', 'tong_tien_goc', 'tien_giam', 'tong_thanh_toan'].includes(f.col)) minAttr = 'min="0"';
           return `
             <div class="space-y-1">
-              <label class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
-              <input type="number" step="${f.type === 'decimal' ? 'any' : '1'}" ${minAttr} name="${f.col}" value="${AnyenDB.escapeHtml(String(defVal))}" ${reqAttr} class="ay-input text-xs" />
+              <label for="entity-${f.col}" class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
+              <input type="number" step="${f.type === 'decimal' ? 'any' : '1'}" ${minAttr} id="entity-${f.col}" name="${f.col}" value="${AnyenDB.escapeHtml(String(defVal))}" ${reqAttr} class="ay-input text-xs" />
             </div>
           `;
         }
@@ -93,20 +102,24 @@
         if (isPassField) {
           return `
             <div class="space-y-1">
-              <label class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
-              <input type="password" name="${f.col}" value="" placeholder="${isEdit ? 'Để trống nếu giữ mật khẩu cũ' : 'Nhập mật khẩu (tối thiểu 4 ký tự)'}" ${reqAttr} class="ay-input text-xs" />
+              <label for="entity-${f.col}" class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
+              <input type="password" id="entity-${f.col}" name="${f.col}" value="" placeholder="${isEdit ? 'Để trống nếu giữ mật khẩu cũ' : 'Nhập mật khẩu (tối thiểu 4 ký tự)'}" ${reqAttr} class="ay-input text-xs" />
             </div>
           `;
         }
 
         return `
           <div class="space-y-1">
-            <label class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
-            <input type="text" name="${f.col}" value="${AnyenDB.escapeHtml(String(val ?? ''))}" ${reqAttr} class="ay-input text-xs" />
+            <label for="entity-${f.col}" class="block font-medium text-[#f4d9a0]">${label} ${star}</label>
+            <input type="text" id="entity-${f.col}" name="${f.col}" value="${AnyenDB.escapeHtml(String(val ?? ''))}" ${reqAttr} class="ay-input text-xs" />
           </div>
         `;
       }).join('');
 
+      if (needsOwnerConfirmation(tableName)) {
+        document.getElementById('record-form').insertAdjacentHTML('beforeend',
+          '<label class="block space-y-1">Mật khẩu xác nhận của chủ quán<input type="password" required autocomplete="off" name="owner_secret" class="ay-input"></label>');
+      }
       const m = document.getElementById('form-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
@@ -116,12 +129,19 @@
       const m = document.getElementById('form-modal');
       m.classList.add('hidden');
       m.classList.remove('flex');
+      document.getElementById('record-form').replaceChildren();
       modalRecordId = null;
     }
 
     async function handleEntityFormSubmit(event) {
       event.preventDefault();
-      return AnyenDB.withWriteLock(async () => {
+      const form = event.target;
+      if (form.dataset.pending) return;
+      form.dataset.pending = '1';
+      const table = modalTableName, record = modalRecordId;
+      const fields = new FormData(form);
+      try { await AnyenDB.withWriteLock(async () => {
+        if (modalTableName !== table || modalRecordId !== record || document.getElementById('form-modal').classList.contains('hidden')) return;
         const store = AnyenDB.getDB();
         const ctx = AnyenDB.getSessionContext();
         const entity = AnyenDB.getEntity(modalTableName);
@@ -135,7 +155,13 @@
           return;
         }
 
-        const fd = new FormData(event.target);
+        const fd = fields;
+        if (needsOwnerConfirmation(table)) {
+          const verified = ctx.roleGroup === 'ADMIN' && await verifyOwner(fd.get('owner_secret'), ctx.account.id);
+          if (form.elements.owner_secret) form.elements.owner_secret.value = '';
+          if (!verified) { AnyenUI.showToast('Mật khẩu xác nhận của chủ quán chưa đúng.', 'error'); return; }
+          if (modalTableName !== table || modalRecordId !== record || document.getElementById('form-modal').classList.contains('hidden')) return;
+        }
         const now = AnyenDB.formatDatetime(new Date());
         const rows = store[modalTableName];
 
@@ -201,8 +227,21 @@
           }
         }
 
+        if (table === 'NHAN_VIEN' && payload.tai_khoan_id != null &&
+            !store.TAI_KHOAN.some(a => Number(a.id) === payload.tai_khoan_id && isInternalAccount(a))) {
+          AnyenUI.showToast('Hãy liên kết hồ sơ với tài khoản nội bộ.', 'error'); return;
+        }
         // Field & business validations
         if (modalTableName === 'TAI_KHOAN') {
+          const role = store.VAI_TRO.find(row => Number(row.id) === payload.vai_tro_id);
+          const group = AnyenDB.getRoleGroup(role?.ten_vai_tro);
+          const original = rows.find(row => Number(row.id) === Number(record));
+          if (!['ADMIN','STAFF'].includes(group) || (isEdit && (!original || !isInternalAccount(original)))) {
+            AnyenUI.showToast('Chỉ quản lý tài khoản nội bộ tại mục Nhân sự.', 'error'); return;
+          }
+          if (Number(record) === Number(ctx.account.id) && group !== 'ADMIN') {
+            AnyenUI.showToast('Không thể tự hạ quyền quản trị đang sử dụng.', 'error'); return;
+          }
           if (!AnyenDB.isValidEmail(payload.email)) {
             AnyenUI.showToast('Email đăng nhập không đúng định dạng.', 'error');
             return;
@@ -379,5 +418,5 @@
         AnyenUI.showToast(isEdit ? "Đã cập nhật " + entity.label : "Đã thêm " + entity.label);
         closeFormModal();
         refreshAllActiveViews();
-      });
+      }); } finally { delete form.dataset.pending; }
     }

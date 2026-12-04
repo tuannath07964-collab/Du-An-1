@@ -108,9 +108,10 @@ window.AnyenReservations = function ({
       }
       const clash = findTableConflict(table.id, ngayDat, gioDen);
       if (clash) {
+        const arrival = isValidTimeStr(clash.gio_den) ? ` lúc ${clash.gio_den}` : '';
         return {
           ok: false,
-          error: `Bàn ${table.so_ban} đã có đơn #${clash.id} lúc ${String(clash.gio_den).slice(0, 5)} cùng ngày (mỗi lượt dùng bữa giữ bàn khoảng ${DINING_MINUTES / 60} giờ). Vui lòng chọn bàn hoặc giờ khác.`
+          error: `Bàn ${table.so_ban} đã có đơn #${clash.id} ngày ${clash.ngay_dat}${arrival} (mỗi lượt dùng bữa giữ bàn khoảng ${DINING_MINUTES / 60} giờ). Vui lòng chọn bàn hoặc giờ khác.`
         };
       }
     } else {

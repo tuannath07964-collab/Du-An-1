@@ -4,6 +4,8 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 
 ---
 
+Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình](so_tay_quy_tac_lap_trinh.md) trước tiên, sau đó đọc [quy định của dự án](READ_ME_FIRST.md), [ghi chú nâng cấp](UPGRADE-NOTES.txt) và [lịch sử thay đổi](CHANGELOG.md).
+
 ## Bố cục mã nguồn
 
 ```text
@@ -11,7 +13,7 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 ├── index.html                        # Trang chủ: intro Canvas/GSAP, Linh Long 3D, không gian 3D, đặt nhanh & điều phối hôm nay
 ├── dat-ban.html                      # Đặt bàn 3 bước, chọn món trước, ví ưu đãi & tab Lịch hẹn / Điểm thưởng
 ├── login.html                        # Đăng nhập, đăng ký hội viên (+50 điểm)
-├── admin.html                        # Cổng điều hành (Nhân viên & Quản lý): sơ đồ bàn, đơn hàng, thu ngân, CRUD 11 bảng
+├── admin.html                        # Cổng điều hành (Nhân viên & Quản lý): tiếp đón, đơn hàng, doanh thu và nhân sự theo vai trò
 ├── quan-ly.html                      # Lối vào cũ tự động chuyển hướng sang admin.html
 ├── .agent/workflows/                 # Workflow hỗ trợ kiểm tra code (audit.md) & sắp xếp kiến trúc (organize.md)
 ├── frontend/src/
@@ -28,7 +30,7 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 │           ├── home/quick-booking.js  # Form đặt nhanh & đồng bộ bảng điều phối / sơ đồ khu vực trên index.html
 │           ├── booking.js            # Logic trang dat-ban.html (3 bước đặt bàn, modal bàn bận, ví ưu đãi, tra cứu)
 │           ├── login/login-page.js              # Logic trang login.html (đăng nhập, đăng ký)
-│           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, CRUD)
+│           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, nhân sự)
 │           └── admin-redirect.js     # Script chuyển hướng cho quan-ly.html
 ├── backend/                          # Backend Java 21 thử nghiệm dùng bộ nhớ (tách biệt với AnyenDB)
 │   ├── pom.xml                       # Cấu hình dự án Maven (vn.anyen:reservation-server:0.1.0, Java 21)
@@ -51,7 +53,7 @@ Concept website đặt bàn nhà hàng đa trang chạy trực tiếp trên trì
 ├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
 ├── tools/                            # build-file-preview.cjs (đóng gói GLB sang file-preview.js)
 ├── tests/                            # kiểm thử dữ liệu, HTTP Java và trình duyệt
-├── docs/                             # bao-cao-kiem-tra-code.md và TASKS.md (tiến độ và bằng chứng kiểm thử)
+├── docs/                             # TASKS.md, ERD và tài liệu rà soát dự án
 ├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
 ├── READ_ME_FIRST.md                  # Quy tắc bắt buộc khi tiếp nhận & chỉnh sửa dự án
 ├── UPGRADE-NOTES.txt                 # Nhật ký kỹ thuật & hướng dẫn nâng cấp dữ liệu trình duyệt
@@ -75,14 +77,14 @@ Mở `http://127.0.0.1:8080/` bằng Chrome hoặc Edge có WebGL 2. Toàn bộ 
 | `index.html` | Intro có nút bỏ qua (`#skip`), Linh Long 3D, khám phá nhà hàng theo 5 điểm tham quan, đặt nhanh và xem tình hình phục vụ trong ngày |
 | `login.html` | Đăng ký (+50 điểm chào mừng), đăng nhập hội viên, chọn nhanh tài khoản mẫu |
 | `dat-ban.html` | Đặt bàn 3 bước (chọn thời gian/số khách, chọn bàn theo khung giờ, chọn món & ưu đãi từ ví); tab `Lịch hẹn & Điểm thưởng` để xem thẻ hội viên, ví ưu đãi và tra cứu/hủy đơn |
-| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, tiếp nhận đơn, drawer gọi món an toàn chống bấm nhầm x2, thu ngân 4 mốc tiến trình, đổi điểm lấy ưu đãi, báo cáo và CRUD 11 bảng |
+| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, tiếp nhận đơn, drawer gọi món an toàn chống bấm nhầm x2, thu ngân 4 mốc tiến trình, đổi điểm lấy ưu đãi, báo cáo và quản lý nhân sự |
 | `quan-ly.html` | Lối vào cũ chuyển hướng sang `admin.html` |
 
 ### Giao diện, ví ưu đãi & sơ đồ bàn
 
 - **Bảng màu & chú giải chung:** Giao diện giấy gạo và xanh trà dùng bảng màu trong `frontend/src/styles/daylight.css`; nút chính màu xanh ngọc đậm. Sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay, còn Bước 02 ở `dat-ban.html` lọc theo ngày và giờ đang chọn. Cả hai trang dùng chung chú giải trong `frontend/src/styles/components/table-map.css`: xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận hoặc đang phục vụ, xám bảo trì.
 - **Ví hội viên & ưu đãi:** Nhân viên mở mục **Khách hàng** trong `admin.html`, chọn ưu đãi rồi đổi điểm vào ví hội viên (`ANYEN10` cần 50 điểm, `LINHLONG50K` cần 100 điểm, `VIP15` cần 150 điểm). Ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại; mỗi lượt đổi dùng cho một hóa đơn. Đặt bàn giữ một lượt, hủy đơn hoặc gỡ ưu đãi trước thanh toán trả lượt về ví, thanh toán tiêu một lượt.
-- **Thu ngân & tra cứu:** Thu ngân ghi nhận hình thức thanh toán sau bữa ăn; thanh tiến trình trong drawer hiển thị 3 mốc chính (`Chờ xác nhận` → `Đang phục vụ` → `Đã thanh toán`) trong khi nhật ký vẫn ghi đủ bước xác nhận giữ bàn. Khách tra cứu bằng số điện thoại hiển thị ngày, giờ và trạng thái; trình duyệt đã lưu phiếu qua `BookingReceipt` có thể mở chi tiết.
+- **Thu ngân & tra cứu:** Thu ngân ghi nhận hình thức thanh toán sau bữa ăn; thanh tiến trình hiển thị bốn mốc từ chờ xác nhận đến đã thanh toán. Khách lưu mã phiếu trên hộp xác nhận rồi nhập mã cùng số điện thoại đã đặt để tra lại lịch hẹn.
 - **Tương tác mô hình 3D:** Mô hình nhà hàng tự xoay khi mở (trừ khi thiết bị bật giảm chuyển động); chạm để dừng/tiếp tục, kéo để xoay góc nhìn, chọn tên khu vực dưới mô hình để xem chi tiết và chuyển sang `dat-ban.html?zone=...`. Nhấn `Esc` để đóng thẻ điểm tham quan và đưa camera về góc ban đầu. Linh Long bắt đầu ở trạng thái nghỉ (`AnYen_Life`) và nút **Đánh thức Linh Long** phát lại hoạt ảnh gầm (`AnYen_Roar`).
 
 ---
@@ -117,10 +119,12 @@ API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; các A
 
 ## Dữ liệu và quy tắc đặt bàn (AnyenDB)
 
+[ERD hệ thống đặt bàn (11 thực thể)](docs/erd-11-thuc-the.png) là mô hình dữ liệu hiện hành của dự án. Chủ dự án đã bỏ tệp SQL/DuAn1.sql cũ. Bản trình diễn lưu dữ liệu trong trình duyệt.
+
 - `frontend/src/js/data/anyen-db.js` quản lý 11 bảng mô phỏng (`VAI_TRO`, `TAI_KHOAN`, `NHAN_VIEN`, `KHACH_HANG`, `KHU_VUC`, `BAN`, `DANH_MUC`, `MON_AN`, `HOA_DON`, `CHI_TIET_HOA_DON`, `LICH_SU_HOA_DON`) trong `localStorage` dưới khóa `erd_11_thuc_the_nha_hang_v1`.
 - Mỗi lượt đặt giữ một bàn trong `DINING_MINUTES = 120` phút. Khi khách chưa chọn bàn, hệ thống tìm bàn đủ chỗ nhỏ nhất còn trống trong khung giờ đã chọn.
 - Hóa đơn đi theo luồng `Chờ xác nhận` → `Đã xác nhận` → `Đang phục vụ` → `Đã thanh toán` (hoặc `Đã hủy` từ các trạng thái chưa chốt). Đơn đã hủy hoặc đã thanh toán giải phóng khung giờ.
-- Đây là bản concept chạy trên trình duyệt: tài khoản demo và mật khẩu nằm trong dữ liệu cục bộ, phân quyền giao diện chỉ phục vụ trình diễn. Khi triển khai thực tế cần xác thực, phân quyền và lưu trữ phía máy chủ. Các vấn đề còn mở của `AnyenDB` (trùng bàn qua nửa đêm và tái sử dụng ID 6 khi xóa tài khoản mẫu) được ghi nhận trong `docs/bao-cao-kiem-tra-code.md`.
+- Đây là bản concept chạy trên trình duyệt: tài khoản demo và mật khẩu nằm trong dữ liệu cục bộ, phân quyền giao diện chỉ phục vụ trình diễn. Khi triển khai thực tế cần xác thực, phân quyền và lưu trữ phía máy chủ. Hai lỗi trùng bàn qua nửa đêm và nhận nhầm hội viên dùng lại ID 6 đã có bản sửa và ca hồi quy. Xem [kết quả kiểm thử hai lỗi](docs/TASKS.md#bao-cao-kiem-tra-code).
 
 ---
 
@@ -167,9 +171,9 @@ Script ghi tệp Blender vào `3d-source/blender/restaurant-cube.blend`, xuất 
   ```
 - `assets/fonts/` chứa 5 họ chữ WOFF2 (`Bangers`, `Ma Shan Zheng`, `Permanent Marker`, `Playfair Display`, `Source Sans 3`) kèm `fonts.css` và giấy phép của từng họ chữ.
 - `archive/checkpoints.tar.xz` lưu nén 13 tệp lịch sử (11 bản HTML cũ, mô hình rồng chưa rig `archive/old-models/guardian-dragon.glb` và bản sao lưu `3d-source/blender/restaurant-cube.blend1`). Dùng `tar -tf archive/checkpoints.tar.xz` để liệt kê; giải nén vào thư mục trống khi cần khôi phục.
-- Tài liệu và quy trình khác: quy tắc làm việc tại `READ_ME_FIRST.md`, lịch sử thay đổi tại `CHANGELOG.md`, ghi chú nâng cấp tại `UPGRADE-NOTES.txt`, báo cáo lỗi đang mở tại `docs/bao-cao-kiem-tra-code.md`, và các workflow rà soát tại `.agent/workflows/`.
+- Tài liệu và quy trình khác: quy tắc làm việc tại `READ_ME_FIRST.md`, lịch sử thay đổi tại `CHANGELOG.md`, ghi chú nâng cấp tại `UPGRADE-NOTES.txt`, tiến độ tại `docs/TASKS.md`, và các workflow rà soát tại `.agent/workflows/`.
 
-Quản trị viên mở mục quản trị dữ liệu trong Cổng điều hành để xuất hội viên. Khách tra cứu bằng mã đặt bàn và số điện thoại. Thanh toán hóa đơn 0 đồng được cộng 0 điểm. Xem [tiến độ kiểm thử](docs/TASKS.md).
+Nhân viên dùng sơ đồ bàn, đơn hàng và danh sách khách. Quản trị viên xem doanh thu, đơn hàng, thực đơn/bàn và nhân sự. Trước buổi trình diễn, chủ quán mở Nhân sự & Phân quyền và tự đặt mật khẩu xác nhận trên trình duyệt trình diễn. Mỗi lần lưu hồ sơ hoặc thay đổi quyền truy cập đều cần nhập lại mật khẩu riêng. Khách tra cứu bằng mã đặt bàn và số điện thoại. Thanh toán hóa đơn 0 đồng được cộng 0 điểm. Xem [tiến độ kiểm thử](docs/TASKS.md).
 
 ### Backend thử nghiệm
 

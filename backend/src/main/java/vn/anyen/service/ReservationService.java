@@ -35,7 +35,7 @@ public final class ReservationService {
         catch (NumberFormatException e) { throw new IllegalArgumentException("Số khách phải là số nguyên."); }
         if (guests < 1 || TABLES.stream().noneMatch(t -> t.capacity() >= guests)) throw new IllegalArgumentException("Số khách vượt sức chứa hoặc chưa hợp lệ.");
         String name = fields.getOrDefault("name","").strip();
-        String phone = fields.getOrDefault("phone","").replaceAll("[\\s()\\-.]","").replaceFirst("^\\+?84","0");
+        String phone = fields.getOrDefault("phone","").replaceAll("(?U)[\\s().-]","").replaceFirst("^\\+?84","0");
         if (name.isBlank() || name.length()>100 || !phone.matches("0[0-9]{9}") || phone.equals("0000000000"))
             throw new IllegalArgumentException("Kiểm tra họ tên và số điện thoại 10 chữ số.");
         String requested = fields.getOrDefault("table", "").strip();

@@ -37,7 +37,7 @@
   // =========================================================================
   // FORMATTERS & UTILITIES
   // =========================================================================
-  const { formatDate, formatDatetime, normalizeTime, isValidDateStr, isValidTimeStr, timeToMinutes, normalizePhone, isValidPhone, isValidEmail, formatCurrency, normalizeRoleName, escapeHtml } = global.AnyenFormatters;
+  const { formatDate, formatDatetime, normalizeTime, isValidDateStr, isValidTimeStr, normalizePhone, isValidPhone, isValidEmail, formatCurrency, normalizeRoleName, escapeHtml } = global.AnyenFormatters;
 
   // =========================================================================
   // RICH SEED DATA (11 TABLES)
@@ -323,7 +323,7 @@
   // =========================================================================
   // CUSTOMER & PUBLIC RESERVATION CREATOR
   // =========================================================================
-  const { slotInvoices, getBookableTables, findTableConflict, tableMapState, isTableFree, pickAvailableTable } = global.AnyenTables({ getDB, DINING_MINUTES, timeToMinutes, isValidDateStr, isValidTimeStr });
+  const { slotInvoices, getBookableTables, findTableConflict, tableMapState, isTableFree, pickAvailableTable } = global.AnyenTables({ getDB, DINING_MINUTES, isValidDateStr, isValidTimeStr });
 
   const { createReservation, lookupBooking, verifyInvoiceGuestOwnership, requestStaffSupportForInvoice, addDishForTableGuest } = global.AnyenReservations({
     getDB, saveDB, getNextId, getSessionContext,

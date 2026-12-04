@@ -1,7 +1,57 @@
+    const ownerKey = 'anyen.ownerConfirmation.v1';
+
+    function ownerCredential() {
+      try { return localStorage.getItem(ownerKey); }
+      catch { return null; }
+    }
+
+    function isInternalAccount(account) {
+      const role = AnyenDB.getRoleForAccount(account);
+      return ['ADMIN','STAFF'].includes(AnyenDB.getRoleGroup(role?.ten_vai_tro));
+    }
+
+    document.getElementById('owner-setup').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const secret = form.elements.secret.value;
+      if (secret.trim().length < 8 || secret !== form.elements.repeat.value) {
+        AnyenUI.showToast('Nhập lại cùng một mật khẩu, ít nhất 8 ký tự.', 'warn');
+        return;
+      }
+      const actor = AnyenDB.getSessionContext();
+      if (actor.roleGroup !== 'ADMIN') return;
+      try {
+        await AnyenDB.withWriteLock(async () => {
+          if (ownerCredential()) return;
+          const hash = await AnyenCredentials.hash(secret);
+          const current = AnyenDB.getSessionContext();
+          if (current.roleGroup !== 'ADMIN' || current.account.id !== actor.account.id || ownerCredential()) return;
+          localStorage.setItem(ownerKey, hash);
+          form.reset();
+          renderStaffView();
+          AnyenUI.showToast('Đã thiết lập mật khẩu xác nhận của chủ quán.');
+        });
+      } catch { AnyenUI.showToast('Chưa lưu được mật khẩu xác nhận trên trình duyệt này.', 'error'); }
+    });
+
+    function needsOwnerConfirmation(table) {
+      return ['NHAN_VIEN','TAI_KHOAN','VAI_TRO'].includes(table);
+    }
+
+    async function verifyOwner(secret, actorId) {
+      const saved = ownerCredential();
+      if (!saved || !AnyenCredentials.encoded(saved) || !secret) return false;
+      if (!await AnyenCredentials.verify(secret, saved)) return false;
+      const current = AnyenDB.getSessionContext();
+      return saved === ownerCredential() && current.roleGroup === 'ADMIN' && current.account.id === actorId;
+    }
+
     function renderStaffView() {
+      if (AnyenDB.getSessionContext().roleGroup !== "ADMIN") return;
+      document.getElementById("owner-setup").classList.toggle("hidden", Boolean(ownerCredential()));
       const store = AnyenDB.getDB();
       const staff = store.NHAN_VIEN || [];
-      const accounts = store.TAI_KHOAN || [];
+      const accounts = store.TAI_KHOAN.filter(isInternalAccount);
 
       document.getElementById('staff-members-grid').innerHTML = staff.map(function (nv) {
         const acc = accounts.find(function (a) { return Number(a.id) === Number(nv.tai_khoan_id); });
@@ -46,8 +96,7 @@
                   <td class="py-2.5 px-3">${active ? '<span class="ay-badge ay-badge-emerald">Hoạt động</span>' : '<span class="ay-badge ay-badge-rose">Đang khóa</span>'}</td>
                   <td class="py-2.5 px-3 text-[#98a59b]">${AnyenDB.escapeHtml(a.lan_dang_nhap_cuoi || '—')}</td>
                   <td class="py-2.5 px-3 text-right space-x-1.5">
-                    <button type="button" onclick="toggleAccountLock(${a.id})" class="ay-btn-ghost px-2.5 py-1 text-[11px]">${active ? 'Khóa' : 'Mở khóa'}</button>
-                    <button type="button" onclick="openEntityModal('TAI_KHOAN', ${a.id})" class="ay-btn-ghost px-2.5 py-1 text-[11px]">Sửa</button>
+                    <button type="button" onclick="openEntityModal('TAI_KHOAN', ${a.id})" class="ay-btn-ghost px-2.5 py-1 text-[11px]">Quản lý quyền truy cập</button>
                   </td>
                 </tr>
               `;
@@ -56,26 +105,3 @@
         </table>
       `;
     }
-
-    function toggleAccountLock(accId) {
-      return AnyenDB.withWriteLock(() => {
-        const store = AnyenDB.getDB();
-        const ctx = AnyenDB.getSessionContext();
-        if (ctx.roleGroup !== "ADMIN") return;
-        if (ctx.account && Number(ctx.account.id) === Number(accId)) {
-          AnyenUI.showToast('Không thể tự khóa tài khoản đang đăng nhập.', 'error');
-          return;
-        }
-        const acc = (store.TAI_KHOAN || []).find(function (t) { return Number(t.id) === Number(accId); });
-        if (!acc) return;
-        acc.dang_hoat_dong = !Boolean(acc.dang_hoat_dong);
-        acc.ngay_cap_nhat = AnyenDB.formatDatetime(new Date());
-        AnyenDB.saveDB();
-        AnyenUI.showToast(`Đã ${acc.dang_hoat_dong ? 'mở khóa' : 'khóa'} tài khoản ${acc.email}`);
-        renderStaffView();
-      });
-    }
-
-    // =======================================================================
-    // VIEW 7: QUẢN TRỊ DỮ LIỆU NÂNG CAO (ADMIN ONLY - 11 BẢNG)
-    // =======================================================================

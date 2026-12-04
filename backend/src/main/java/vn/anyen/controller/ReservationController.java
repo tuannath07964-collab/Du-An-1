@@ -52,14 +52,22 @@ public final class ReservationController implements HttpHandler {
         key = staffKey.getBytes(StandardCharsets.UTF_8);
     }
 
+    private static String decodeField(String encoded) {
+        try {
+            return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Mã hóa biểu mẫu không hợp lệ.", e);
+        }
+    }
+
     private static Map<String,String> fields(String data) {
         var values = new HashMap<String,String>();
         if (data == null || data.isEmpty()) return values;
         for (String part : data.split("&")) {
             String[] pair = part.split("=",2);
             if (pair.length != 2 || pair[0].isBlank()) throw new IllegalArgumentException("Trường biểu mẫu không hợp lệ.");
-            String name = URLDecoder.decode(pair[0], StandardCharsets.UTF_8);
-            if (values.putIfAbsent(name, URLDecoder.decode(pair[1], StandardCharsets.UTF_8)) != null)
+            String name = decodeField(pair[0]);
+            if (values.putIfAbsent(name, decodeField(pair[1])) != null)
                 throw new IllegalArgumentException("Trường biểu mẫu bị lặp.");
         }
         return values;

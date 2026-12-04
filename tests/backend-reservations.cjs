@@ -42,6 +42,13 @@ test('HTTP reservations, overlap across midnight, receipt ownership and staff co
       assert.equal((await fetch(base+'reservations',{method:'POST'})).status,403);
       assert.equal((await post('reservations',{name:'a'.repeat(4097)})).status,413);
       assert.equal((await fetch(base+'tables?date=x&date=y')).status,400);
+      const malformed = await fetch(base+'reservations', {
+        method:'POST',
+        headers:{'X-AnYen-Request':'1', 'Content-Type':'application/x-www-form-urlencoded'},
+        body:'name=%',
+      });
+      assert.equal(malformed.status, 400);
+      assert.equal((await malformed.json()).error, 'Mã hóa biểu mẫu không hợp lệ.');
       const wrongType = await fetch(base+'reservations',{method:'POST',headers:{'X-AnYen-Request':'1'},body:'plain text'});
       assert.equal(wrongType.status,415);
     });
@@ -77,9 +84,11 @@ test('HTTP reservations, overlap across midnight, receipt ownership and staff co
       assert.equal(limited.headers.get('retry-after'),'60');
     });
     await t.test('assign the smallest available table', async () => {
-      const assigned = await post('reservations',{...reservation,date:'2099-06-20',table:'',guests:'2'});
+      const assigned = await post('reservations',{...reservation,date:'2099-06-20',table:'',guests:'2',phone:'+84\u00a0901\u202f111\u2009222'});
       assert.equal(assigned.status,201);
-      assert.equal((await assigned.json()).table,'B02');
+      const row = await assigned.json();
+      assert.equal(row.table,'B02');
+      assert.equal(row.phone,'0901111222');
     });
 
   } finally {

@@ -80,7 +80,7 @@
         document.getElementById('success-modal-body').innerHTML = `
           <div class="rounded-2xl bg-[#88f9c0]/10 border border-[#88f9c0]/30 p-4 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs text-[#88f9c0] font-semibold">Phiếu giữ chỗ</span>
+              <span class="text-xs text-[#88f9c0] font-semibold">Mã phiếu <strong id="success-booking-code">${AnyenDB.escapeHtml(hd.ma_dat_ban)}</strong></span>
               ${AnyenUI.getInvoiceStatusBadge(hd.trang_thai)}
             </div>
             <div class="ay-serif text-xl text-[#f4efe5]">${AnyenDB.escapeHtml(hd.ten_lien_he)} · Bàn ${AnyenDB.escapeHtml(res.ban.so_ban)}</div>
@@ -90,7 +90,7 @@
             ${hd.tong_thanh_toan > 0 ? `<div class="text-xs text-[#f4d9a0] pt-1">Tạm tính món đặt trước: ${AnyenDB.formatCurrency(hd.tong_thanh_toan)}</div>` : ''}
           </div>
           <p class="text-xs text-[#98a59b] leading-relaxed">
-            Nhà hàng An Yên đã ghi nhận yêu cầu giữ chỗ của bạn và sẽ sớm xác nhận.
+            Lưu mã phiếu để tra lại lịch hẹn bằng số điện thoại đã đặt bàn.
           </p>
         `;
 
@@ -127,11 +127,11 @@
   window.addEventListener('storage', e => {
     if (e.key === AnyenDB.STORAGE_KEY || e.key === null) {
       const fields = ['lookup-code-input', 'lookup-phone-input'].map(id => [id, document.getElementById(id)?.value]);
-      handleDateTimeChange(); renderPreorderDishes(); renderMyBookings();
+      handleSlotChange(); renderPreorderDishes(); renderMyBookings();
       for (const [id,value] of fields) if (value !== undefined && document.getElementById(id)) document.getElementById(id).value = value;
     }
   });
-  window.addEventListener('pageshow', e => { if (e.persisted) handleDateTimeChange(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) handleSlotChange(); });
     (function init() {
       const params = new URLSearchParams(window.location.search);
       bookingCodeQuery = (params.get('code') || '').trim();
@@ -155,9 +155,8 @@
 
       if (zoneParam) {
         const slot = getSelectedSlot();
-        const zoneTables = AnyenDB.getVisibleRowsForTable('BAN').filter(function (b) {
+        const zoneTables = AnyenDB.getBookableTables().filter(function (b) {
           return Number(b.khu_vuc_id) === Number(zoneParam) &&
-            b.trang_thai !== 'Bảo trì' &&
             Number(b.suc_chua) >= slot.guests &&
             AnyenDB.isTableFree(b.id, slot.ngayDat, slot.gioDen);
         }).sort(function (a, b) {

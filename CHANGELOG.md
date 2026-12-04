@@ -1,5 +1,16 @@
 # CHANGELOG - AnYen Reservation Concept
 
+## 04/12/2026
+
+- [Fixed] Kiểm tra trùng bàn đến từng giây ở ranh giới 120 phút, kể cả qua ngày. Trang đặt bàn chỉ hiển thị sơ đồ khi có khung giờ và hiển thị mã phiếu ngay sau khi đặt thành công.
+- [Fixed] Gắn nhãn cho các trường trong biểu mẫu quản trị. Liên kết đăng nhập từ Lịch hẹn đưa hội viên về đúng lịch sau khi đăng nhập.
+- [Fixed] API Java chuẩn hóa khoảng trắng Unicode trong số điện thoại và trả lỗi 400 bằng tiếng Việt khi dấu phần trăm trong biểu mẫu bị mã hóa sai.
+- [Changed] Danh sách nhạc cá nhân cập nhật trên các tab cùng địa chỉ sau khi trình duyệt lưu thay đổi. Bài đang chọn giữ nguyên vị trí nếu còn trong danh sách.
+- [Fixed] Khi thu gọn trình phát, phổ âm thanh dừng vẽ. Khi phát tuần tự hết danh sách và tắt lặp, trình phát dừng tại bài đầu. Bài lỗi ở cuối danh sách dừng thay vì thử phát liên tục.
+
+- [Changed] Bản trình diễn dùng menu riêng cho nhân viên và quản trị viên. Cổng điều hành đã gỡ màn hình 11 bảng, tải JSON, khôi phục dữ liệu mẫu và xuất SQL.
+- [Added] Chủ quán thiết lập mật khẩu xác nhận trên trình duyệt trình diễn. Mỗi lần lưu hồ sơ nhân viên hoặc thay đổi quyền truy cập đều cần nhập lại mật khẩu này.
+
 ## 03/12/2026
 
 - Chuyển xuất SQL hội viên vào Cổng điều hành và kiểm tra quyền quản trị trước khi sao chép. Hóa đơn 0 đồng giữ nguyên điểm.

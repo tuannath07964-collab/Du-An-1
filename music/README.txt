@@ -18,7 +18,7 @@ The home, booking and member login pages use the same player. Uploaded tracks ar
   ]
 }
 
-The category field is optional metadata. Both players show a single playlist.
+The category field is optional metadata. The home, booking and login pages use the same playlist. When you add or remove a personal track, other open tabs at the same site update after IndexedDB saves the change.
 The src and cover paths are relative to the website root (the folder containing index.html).
 Use forward slashes in paths. Filenames should avoid special characters where possible.
 
