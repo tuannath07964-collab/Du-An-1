@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sao lưu dữ liệu An Yên</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #23332d; background: #f4f6f1; }
+    body { max-width: 760px; margin: 0 auto; padding: 32px 18px; }
+    main { padding: 28px; border: 1px solid #dce4dc; border-radius: 16px; background: #fff; box-shadow: 0 12px 36px #19352712; }
+    h1 { margin-top: 0; color: #1d5a40; }
+    h2 { margin: 28px 0 12px; font-size: 1.15rem; }
+    p { line-height: 1.6; }
+    label { display: block; margin: 14px 0 6px; font-weight: 650; }
+    input { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #aebdb2; border-radius: 8px; font: inherit; }
+    button { margin-top: 14px; padding: 11px 16px; border: 0; border-radius: 8px; color: #fff; background: #1d6848; font: inherit; font-weight: 650; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .notice { padding: 12px 14px; border-radius: 8px; background: #eef5ef; }
+    .warning { color: #754d10; background: #fff7e6; }
+    #result { margin-top: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .error { color: #a32626; }
+    .success { color: #17613e; }
+    hr { margin: 26px 0; border: 0; border-top: 1px solid #e4e9e4; }
+    @media (max-width: 520px) { body { padding: 14px 10px; } main { padding: 20px 16px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sao lưu dữ liệu An Yên</h1>
+    <p class="notice">Tệp sao lưu được mã hóa ngay trong trình duyệt bằng AES-256-GCM. Mật khẩu không được lưu hoặc gửi đi. Hãy mở trang này từ đúng địa chỉ (origin) đang chạy ứng dụng để đọc dữ liệu localStorage.</p>
+    <p class="notice warning">Tệp có dữ liệu cá nhân và thông tin xác thực đã lưu. Giữ tệp và mật khẩu ở nơi an toàn. Quên mật khẩu thì không thể khôi phục.</p>
+
+    <section aria-labelledby="create-heading">
+      <h2 id="create-heading">Tạo bản sao lưu</h2>
+      <label for="backup-password">Mật khẩu mã hóa (ít nhất 12 ký tự)</label>
+      <input id="backup-password" type="password" minlength="12" autocomplete="new-password">
+      <label for="backup-password-confirm">Nhập lại mật khẩu</label>
+      <input id="backup-password-confirm" type="password" minlength="12" autocomplete="new-password">
+      <button id="backup-button" type="button">Kiểm tra và tải bản sao lưu</button>
+    </section>
+
+    <hr>
+
+    <section aria-labelledby="verify-heading">
+      <h2 id="verify-heading">Kiểm tra bản sao lưu</h2>
+      <label for="backup-file">Tệp sao lưu An Yên (.json)</label>
+      <input id="backup-file" type="file" accept="application/json,.json">
+      <label for="verify-password">Mật khẩu giải mã</label>
+      <input id="verify-password" type="password" autocomplete="current-password">
+      <button id="verify-button" type="button">Giải mã và kiểm tra</button>
+    </section>
+
+    <p id="result" role="status" aria-live="polite"></p>
+    <p><strong>Lưu ý:</strong> Công cụ này tạo và kiểm tra bản sao lưu; chưa nhập dữ liệu vào SQL Server. Không có dữ liệu nào được tải lên máy chủ.</p>
+  </main>
+  <script src="./local-data-backup.js"></script>
+</body>
+</html>

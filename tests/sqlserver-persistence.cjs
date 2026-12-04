@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
+const {spawn,spawnSync} = require('node:child_process');
 const {once} = require('node:events');
 const {createInterface} = require('node:readline');
 const {resolve} = require('node:path');
@@ -13,6 +13,20 @@ test('SQL Server bookings survive backend restart and serialize concurrent reque
     const jar = process.env.ANYEN_TEST_JAR || resolve(root, 'backend/target/reservation-server-0.1.0.jar');
     const java = process.env.JAVA_HOME ? resolve(process.env.JAVA_HOME, 'bin/java.exe') : 'java';
     const key = process.env.ANYEN_STAFF_KEY || randomUUID();
+    const email = 'staff-' + randomUUID() + '@test.invalid';
+    const password = randomUUID() + 'Aa9!';
+    const provision = spawnSync(java, ['-cp', jar, 'vn.anyen.security.StaffAccountProvisioner'], {
+      env: {
+        ...process.env,
+        ANYEN_STAFF_EMAIL: email,
+        ANYEN_STAFF_NAME: 'SQL integration staff',
+        ANYEN_STAFF_PASSWORD: password,
+        ANYEN_STAFF_ROLE: 'Quản lý'
+      },
+      encoding: 'utf8',
+      timeout: 30000
+    });
+    assert.equal(provision.status, 0, (provision.stderr || '') + (provision.stdout || ''));
     let child;
 
     async function startServer() {
@@ -41,18 +55,23 @@ test('SQL Server bookings survive backend restart and serialize concurrent reque
 
     async function stopServer() {
       if (!child || child.exitCode !== null || child.signalCode !== null) return;
-      const exited = once(child, 'exit');
+      const waitForExit = timeout => new Promise(resolve => {
+        if (child.exitCode !== null || child.signalCode !== null) return resolve(true);
+        const timer = setTimeout(() => {
+          child.removeListener('exit', onExit);
+          resolve(false);
+        }, timeout);
+        function onExit() {
+          clearTimeout(timer);
+          resolve(true);
+        }
+        child.once('exit', onExit);
+      });
       child.kill();
-      let timer;
-      try {
-        await Promise.race([
-          exited,
-          new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error('Backend did not stop cleanly.')), 10000);
-          })
-        ]);
-      } finally {
-        clearTimeout(timer);
+      if (await waitForExit(3000)) return;
+      child.kill('SIGKILL');
+      if (!await waitForExit(5000)) {
+        throw new Error('Backend did not stop after forced termination.');
       }
     }
 
@@ -60,6 +79,20 @@ test('SQL Server bookings survive backend restart and serialize concurrent reque
 
     const firstBase = await startServer();
     assert.equal((await fetch(firstBase+'ready')).status,200);
+    const login = await fetch(firstBase+'staff/login',{
+      method:'POST',
+      headers:{'X-AnYen-Request':'1','Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({email,password})
+    });
+    assert.equal(login.status,200);
+    const staffToken=(await login.json()).token;
+    assert.equal((await fetch(firstBase+'staff/login',{
+      method:'POST',
+      headers:{'X-AnYen-Request':'1','Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({email,password:'incorrect password'})
+    })).status,401);
+    const staffHeaders={Authorization:'Bearer '+staffToken};
+    assert.equal((await fetch(firstBase+'staff/reservations',{headers:staffHeaders})).status,200);
     const date = new Date(Date.now() + randomInt(1000, 10000) * 86400000).toISOString().slice(0, 10);
     const time = '18:' + String(randomInt(0, 60)).padStart(2, '0');
     const form = {
@@ -93,9 +126,14 @@ test('SQL Server bookings survive backend restart and serialize concurrent reque
     await stopServer();
     const secondBase = await startServer();
     assert.equal((await fetch(secondBase+'ready')).status,200);
+    assert.equal((await fetch(secondBase+'staff/reservations',{headers:staffHeaders})).status,200);
     const receipt = await fetch(secondBase + 'receipts/' + created.receipt, {signal: AbortSignal.timeout(10000)});
     assert.equal(receipt.status, 200);
     assert.equal((await receipt.json()).receipt, created.receipt);
     assert.equal((await fetch(secondBase + 'tables?date=' + date + '&time=' + time,
       {signal: AbortSignal.timeout(10000)})).status, 200);
+    assert.equal((await fetch(secondBase+'staff/logout',{
+      method:'POST',headers:{...staffHeaders,'X-AnYen-Request':'1'}
+    })).status,200);
+    assert.equal((await fetch(secondBase+'staff/reservations',{headers:staffHeaders})).status,401);
   });

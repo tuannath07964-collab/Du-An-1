@@ -249,14 +249,14 @@ public final class SqlServerReservationStore implements ReservationStore {
         } catch (SQLException rollbackError) {
             original.addSuppressed(rollbackError);
         }
+    }
 
-        private static boolean isReceiptConflict(SQLException error) {
-            for (SQLException current=error;current!=null;current=current.getNextException()) {
-                if (current.getErrorCode()==1205 || current.getErrorCode()==2601 ||
-                    current.getErrorCode()==2627 || "40001".equals(current.getSQLState())) return true;
-            }
-            return false;
+    private static boolean isReceiptConflict(SQLException error) {
+        for (SQLException current=error;current!=null;current=current.getNextException()) {
+            if (current.getErrorCode()==1205 || current.getErrorCode()==2601 ||
+                current.getErrorCode()==2627 || "40001".equals(current.getSQLState())) return true;
         }
+        return false;
     }
 
     private static PersistenceException persistenceFailure(SQLException error) {

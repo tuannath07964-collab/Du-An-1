@@ -5,6 +5,7 @@ import vn.anyen.controller.ReservationController;
 import vn.anyen.repository.PersistenceException;
 import vn.anyen.repository.ReservationRepository;
 import vn.anyen.repository.SqlServerReservationStore;
+import vn.anyen.security.SqlServerStaffAuthStore;
 import vn.anyen.service.ReservationService;
 import java.net.InetSocketAddress;
 import java.util.Map;
@@ -17,28 +18,30 @@ public final class Server {
         try { port = args.length == 0 ? 8081 : Integer.parseInt(args[0]); }
         catch (NumberFormatException e) { throw new IllegalArgumentException("Cổng phải là số nguyên từ 0 đến 65535."); }
         if (port < 0 || port > 65535) throw new IllegalArgumentException("Cổng ngoài phạm vi 0 đến 65535.");
-        String key=System.getenv("ANYEN_STAFF_KEY");
-        if(key==null || key.isBlank()) throw new IllegalStateException("Khởi động qua backend/run.ps1 để cấp mã nhân viên.");
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",port),0);
         String databaseUrl = System.getenv("ANYEN_DB_URL");
         boolean requireDatabase = Boolean.parseBoolean(System.getenv("ANYEN_REQUIRE_DATABASE"));
         SqlServerDatabase database = null;
+        String key=System.getenv("ANYEN_STAFF_KEY");
         vn.anyen.repository.ReservationStore repository;
+        SqlServerStaffAuthStore staffAuth=null;
         String databaseMode;
         if (databaseUrl != null && !databaseUrl.isBlank()) {
             database = SqlServerDatabase.connectFromEnvironment();
             repository = new SqlServerReservationStore(database.dataSource());
+            staffAuth = new SqlServerStaffAuthStore(database.dataSource());
             databaseMode = "sqlserver";
         } else if (requireDatabase) {
             throw new IllegalStateException("ANYEN_DB_URL, ANYEN_DB_USER and ANYEN_DB_PASSWORD are required.");
         } else {
+            if(key==null || key.isBlank()) throw new IllegalStateException("Khởi động qua backend/run.ps1 để cấp mã nhân viên.");
             repository = new ReservationRepository();
             databaseMode = "memory-fallback";
             System.err.println("{\"level\":\"WARN\",\"event\":\"memory_repository_enabled\",\"message\":\"Set ANYEN_REQUIRE_DATABASE=true outside local demo mode.\"}");
         }
         SqlServerDatabase databaseForShutdown = database;
         java.util.function.BooleanSupplier ready = database == null ? () -> true : database::isHealthy;
-        server.createContext("/api/",new ReservationController(new ReservationService(repository),key,databaseMode,ready));
+        server.createContext("/api/",new ReservationController(new ReservationService(repository),key,databaseMode,ready,staffAuth));
         var pages=Map.of("/","booking.html","/dat-ban.html","booking.html","/admin.html","staff.html",
             "/app.js","app.js","/style.css","style.css","/staff.js","staff.js","/booking.js","booking.js");
         var resources = new java.util.HashMap<String,byte[]>();

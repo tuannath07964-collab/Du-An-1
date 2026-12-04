@@ -1,5 +1,5 @@
 import {$,api,card,notice} from './app.js';
-let token=sessionStorage.getItem('anyen.staffToken')||'', generation=0;
+let token=sessionStorage.getItem('anyen.staffToken')||'', generation=0, sqlMode=false;
 function lock() {
   ++generation;token='';sessionStorage.removeItem('anyen.staffToken');$('login').hidden=false;$('desk').hidden=true;$('orders').replaceChildren();
 }
@@ -23,14 +23,16 @@ async function refresh() {
 }
 $('login').onsubmit=async e=>{
   e.preventDefault();
-  const key=$('key').value.trim();
-  $('key').value='';
   notice('');
   try{
-  const result=await api('staff/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({key})});
-  token=result.token;
-  sessionStorage.setItem('anyen.staffToken',token);
-  await refresh();
+    const credentials=sqlMode
+      ? {email:$('email').value.trim(),password:$('password').value}
+      : {key:$('key').value.trim()};
+    $('password').value='';$('key').value='';
+    const result=await api('staff/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(credentials)});
+    token=result.token;
+    sessionStorage.setItem('anyen.staffToken',token);
+    await refresh();
   }catch(error){lock();notice(error.message);}
 };
 $('logout').onclick=async()=>{
@@ -38,5 +40,21 @@ $('logout').onclick=async()=>{
   lock();
   notice('Đã khóa quầy.');
 };
-refresh();setInterval(()=>{if(!document.hidden)refresh();},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+async function initialize() {
+  try {
+    const health=await api('health');
+    sqlMode=health.database==='sqlserver';
+    $('key-field').hidden=sqlMode;
+    $('account-fields').hidden=!sqlMode;
+    $('key').required=!sqlMode;
+    $('email').required=sqlMode;
+    $('password').required=sqlMode;
+    $('login-submit').disabled=false;
+    await refresh();
+  } catch(error) {
+    notice(error.message);
+  }
+}
+initialize();
+setInterval(()=>{if(!document.hidden)refresh();},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
 

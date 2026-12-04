@@ -1,6 +1,6 @@
 # An Yên — Website đặt bàn nhà hàng
 
-Concept website đặt bàn nhà hàng đa trang (frontend hiện vẫn dùng localStorage cho 11 thực thể, nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 21 tại cổng `8081`, hỗ trợ SQL Server cho luồng đặt bàn; phần frontend nghiệp vụ còn đang chuyển đổi.
+Concept website đặt bàn nhà hàng đa trang (frontend hiện vẫn dùng localStorage cho 11 thực thể, nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 21 tại cổng `8081`, hỗ trợ SQL Server cho luồng đặt bàn và tài khoản/phiên nhân viên; phần frontend nghiệp vụ còn đang chuyển đổi.
 
 ---
 
@@ -51,7 +51,7 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 │   └── vendor/                       # gsap-3.12.5.min.js, model-viewer-4.4.0.min.js, tailwind-3.4.17.css & .LICENSE
 ├── music/                            # playlist.json, README.txt, tệp MP3 mẫu & thư mục covers/
 ├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
-├── tools/                            # build-file-preview.cjs (đóng gói GLB sang file-preview.js)
+├── tools/                            # Tiện ích đóng gói GLB và sao lưu localStorage đã mã hóa
 ├── tests/                            # kiểm thử dữ liệu, HTTP Java và trình duyệt
 ├── docs/                             # TASKS.md, ERD và tài liệu rà soát dự án
 ├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
@@ -97,11 +97,26 @@ Cần **JDK 21 và Maven** để đóng gói backend. Script dùng JAR thực th
 powershell -ExecutionPolicy Bypass -File backend/run.ps1
 ```
 
-Script biên dịch mã nguồn trong `backend/src/main/java/` vào `%TEMP%\AnYen-backend-<Port>\classes` và khởi chạy máy chủ chỉ lắng nghe trên loopback (`127.0.0.1`, mặc định cổng `8081`, có thể đổi bằng `-Port <cổng>`):
+Script đóng gói mã nguồn khi Maven có trên `PATH`; nếu không, cần có JAR đã build. Máy chủ chỉ lắng nghe trên loopback (`127.0.0.1`, mặc định cổng `8081`, có thể đổi bằng `-Port <cổng>`):
 
 - Trang khách (bản thử backend): `http://127.0.0.1:8081/` hoặc `http://127.0.0.1:8081/dat-ban.html`
 - Trang quầy nhân viên (bản thử backend): `http://127.0.0.1:8081/admin.html`
-- Mã bootstrap quầy nhân viên: tự sinh vào `%TEMP%\AnYen-backend-8081\staff-key.txt` hoặc truyền trước qua biến môi trường `ANYEN_STAFF_KEY`. Mã này chỉ dùng để đăng nhập phiên quầy; sau khi đăng nhập máy chủ phát `Bearer` token có thể thu hồi bằng `/api/staff/logout`. Đây vẫn là một khóa dùng chung, chưa phải tài khoản nhân viên/RBAC thực.
+- Khi dùng RAM demo: mã bootstrap quầy tự sinh vào `%TEMP%\AnYen-backend-8081\staff-key.txt` hoặc nhận từ `ANYEN_STAFF_KEY`. Đây là khóa dùng chung chỉ cho demo.
+- Khi dùng SQL Server: tạo tài khoản nhân viên riêng bằng provisioner bên dưới. Đăng nhập dùng email/mật khẩu, PBKDF2-HMAC-SHA256 (210.000 vòng); phiên Bearer lưu dạng SHA-256 trong SQL, hết hạn sau 8 giờ và có thể thu hồi qua `/api/staff/logout`. API quầy chỉ chấp nhận tài khoản đang hoạt động có vai trò `Nhân viên` hoặc `Quản lý`.
+
+Tạo tài khoản quản lý đầu tiên sau khi cấu hình SQL environment và đóng gói JAR. Không đưa mật khẩu vào tham số dòng lệnh hoặc commit vào file:
+
+```powershell
+$env:ANYEN_STAFF_EMAIL = 'manager@example.com'
+$env:ANYEN_STAFF_NAME = 'Quản lý nhà hàng'
+$env:ANYEN_STAFF_ROLE = 'Quản lý'
+$env:ANYEN_STAFF_PASSWORD = (Read-Host 'Mật khẩu (ít nhất 12 ký tự)' -AsSecureString |
+  ForEach-Object { [System.Net.NetworkCredential]::new('', $_).Password })
+java -cp backend\target\reservation-server-0.1.0.jar vn.anyen.security.StaffAccountProvisioner
+Remove-Item Env:ANYEN_STAFF_PASSWORD,Env:ANYEN_STAFF_EMAIL,Env:ANYEN_STAFF_NAME,Env:ANYEN_STAFF_ROLE
+```
+
+Provisioner chỉ thêm tài khoản mới và từ chối email đã tồn tại; mật khẩu được lưu dưới dạng PBKDF2 hash. Có thể đặt `ANYEN_STAFF_ROLE` là `Nhân viên` để tạo tài khoản quầy. SQL mode không dùng `ANYEN_STAFF_KEY`.
 
 Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Danh sách bàn mẫu gồm 10 bàn (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`). Khi có SQL URL, đơn lưu vào SQL Server, Flyway áp dụng migration và dữ liệu giữ sau restart; khi không có SQL URL, ứng dụng dùng kho RAM chỉ cho demo cục bộ. Mã phiếu là UUID ngẫu nhiên nếu không có khóa idempotency; khi gửi khóa, mã phiếu được tạo ổn định để hỗ trợ retry. Luồng này hiện chỉ tích hợp đặt bàn/xác nhận/tra phiếu; chưa nối toàn bộ thực đơn, thanh toán, ví ưu đãi hoặc AnyenDB frontend.
 
@@ -113,7 +128,7 @@ Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` ch
 | `GET /api/staff/reservations` | Danh sách đơn tại quầy |
 | `POST /api/staff/confirm/{receipt}` | Xác nhận đơn giữ chỗ |
 
-API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; API quầy nhân viên dùng `POST /api/staff/login` để nhận Bearer token rồi gửi token qua header `Authorization: Bearer <token>`. Khóa `Idempotency-Key` từ 16–128 ký tự được băm ổn định thành mã phiếu: gửi lại cùng nội dung sẽ trả lại phiếu đã tạo, dùng lại khóa với dữ liệu khác nhận `409`. Hai đơn trùng bàn trong khoảng 120 phút (kể cả qua nửa đêm) nhận mã `409` cho yêu cầu đến sau; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp.
+API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; SQL mode dùng `POST /api/staff/login` với `email`/`password`, RAM demo dùng `key`. Bearer token gửi qua `Authorization: Bearer <token>`. Khóa `Idempotency-Key` từ 16–128 ký tự được băm ổn định thành mã phiếu: gửi lại cùng nội dung sẽ trả lại phiếu đã tạo, dùng lại khóa với dữ liệu khác nhận `409`. Hai đơn trùng bàn trong khoảng 120 phút (kể cả qua nửa đêm) nhận mã `409` cho yêu cầu đến sau; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp.
 
 ---
 
@@ -134,7 +149,10 @@ Chạy kiểm thử logic nghiệp vụ `AnyenDB` (Node.js):
 
 ```sh
 node --test tests/check-reservations.cjs
+node tests/local-data-backup.cjs
 ```
+
+Trước khi chuyển dữ liệu trình duyệt sang SQL, mở `http://127.0.0.1:8080/tools/local-data-backup.html` trên cùng origin với ứng dụng, tạo tệp sao lưu mã hóa và kiểm tra lại bằng mật khẩu. Dữ liệu chỉ được xử lý trong trình duyệt; công cụ kiểm tra đủ 11 bảng, ID, khóa ngoại và preflight tĩnh một số giới hạn schema SQL. Preflight có thể báo blocker như hash tài khoản mẫu/cũ, mã tra cứu cũ và voucher; nó **không kết nối database đích**, không phải SQL dry-run. Tệp chứa dữ liệu cá nhân/thông tin xác thực nên phải giữ an toàn. Công cụ hiện chưa nhập vào SQL, chưa thay thế localStorage và chưa phải quy trình khôi phục production.
 
 Đóng gói backend trước khi chạy kiểm thử tích hợp HTTP (cần JDK 21, Maven và Node.js):
 
@@ -142,6 +160,8 @@ node --test tests/check-reservations.cjs
 mvn -f backend/pom.xml package
 node --test tests/backend-reservations.cjs tests/check-reservations.cjs
 ```
+
+GitHub Actions workflow tại `.github/workflows/ci.yml` chạy build Java 21, kiểm thử tầng dữ liệu, backup/preflight và HTTP API trên Windows. Workflow không kết nối SQL Server thật; kiểm thử SQL Server cần môi trường database cô lập riêng.
 
 ---
 
@@ -178,20 +198,23 @@ Nhân viên dùng sơ đồ bàn, đơn hàng và danh sách khách. Quản tr�
 
 ### Backend thử nghiệm
 
-> Trạng thái triển khai: backend chọn SQL Server khi có cấu hình; migration Flyway V1/V2 đã được chạy trên SQL Server Express cho kiểm thử. Chế độ RAM chỉ là fallback demo. Chưa chuyển frontend nghiệp vụ chính khỏi localStorage và chưa production-ready.
+> Trạng thái triển khai: backend chọn SQL Server khi có cấu hình; các script schema V1–V4 đã được chạy kiểm tra trên database SQL Server Express cô lập. Database nghiệp vụ chưa được cấu hình trong môi trường hiện tại. Chế độ RAM chỉ là fallback demo. Frontend nghiệp vụ chính vẫn dùng localStorage; RBAC hiện mới giới hạn API cho hai vai trò nhân sự, chưa có phân quyền chi tiết theo từng hành động. Chưa production-ready.
 
 ### Database migration
 
 - Schema SQL Server bám theo ERD 11 thực thể tại `docs/erd-11-thuc-the.png`.
 - Flyway được dùng để quản lý phiên migration.
+- Đã chạy trực tiếp script V1–V4 trên database kiểm thử SQL Server cô lập: đủ 11 bảng ERD và các quan hệ FK; V4 thêm cột/index lưu mã phiếu cũ. Chưa xác minh Flyway schema history trên database nghiệp vụ; database đó chưa được chọn/cấu hình hoặc thay đổi.
 - HikariCP quản lý connection pool; Microsoft JDBC Driver kết nối SQL Server.
-- Các trường bổ sung cho phiếu, phiên đăng nhập, ví voucher và idempotency nằm trong migration `V1`.
+- Các trường bổ sung cho phiếu, phiên đăng nhập, ví voucher và idempotency nằm trong migration `V1`; `V3` thêm unique index cho session hash; `V4` giữ mã tra cứu phiếu cũ (`ma_cu`) với unique filtered index.
 - Không áp dụng migration hoặc ghi dữ liệu nghiệp vụ vào database trước khi backup và dry-run migration localStorage thành công.
+- Công cụ `tools/local-data-backup.html` tạo/kiểm tra bản sao lưu AES-256-GCM và preflight tương thích tĩnh; SQL import, dry-run trên database đích, đối soát và quy trình khôi phục vẫn chưa được triển khai.
 - Cấu hình qua `ANYEN_DB_URL`, `ANYEN_DB_USER`, `ANYEN_DB_PASSWORD`; bật `ANYEN_REQUIRE_DATABASE=true` để server dừng thay vì âm thầm rơi về RAM. Khuyến nghị cấp `ANYEN_DB_USER` quyền DML tối thiểu và cấu hình riêng `ANYEN_MIGRATION_USER`/`ANYEN_MIGRATION_PASSWORD` cho Flyway; hai biến migration phải được đặt cùng nhau. Nếu bỏ trống, Flyway dùng tài khoản ứng dụng.
+- Cấu hình `ANYEN_STAFF_LOGIN_LIMIT` để đổi giới hạn đăng nhập mặc định 10 lần/phút. Tài khoản nhân viên được tạo chủ động bằng `StaffAccountProvisioner`; không có mật khẩu mặc định hay tài khoản seed.
 - `GET /api/health` là liveness; `GET /api/ready` kiểm tra kết nối database và trả `503` khi SQL chưa sẵn sàng.
 - `docker-compose.yml` chỉ tạo SQL Server dev container; đặt mật khẩu mạnh trong `.env` (không commit) trước khi chạy.
 
-Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ cục bộ áp dụng mặc định 60 yêu cầu tạo phiếu và 240 yêu cầu tra phiếu trong mỗi phút. Có thể đặt các biến môi trường `ANYEN_CREATE_LIMIT` và `ANYEN_RECEIPT_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.
+Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ cục bộ áp dụng mặc định 60 yêu cầu tạo phiếu, 240 yêu cầu tra phiếu và 10 lần đăng nhập nhân viên trong mỗi phút. Có thể đặt các biến môi trường `ANYEN_CREATE_LIMIT`, `ANYEN_RECEIPT_LIMIT` và `ANYEN_STAFF_LOGIN_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.
 
 ### Kiểm thử trình duyệt và bản đóng gói
 

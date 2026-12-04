@@ -3,6 +3,7 @@ package vn.anyen.controller;
 import com.sun.net.httpserver.*;
 import vn.anyen.model.Reservation;
 import vn.anyen.repository.PersistenceException;
+import vn.anyen.security.SqlServerStaffAuthStore;
 import vn.anyen.service.ReservationService;
 import vn.anyen.util.Json;
 import java.io.*;
@@ -20,10 +21,12 @@ public final class ReservationController implements HttpHandler {
     private final byte[] key;
     private final String databaseMode;
     private final BooleanSupplier readiness;
+    private final SqlServerStaffAuthStore sqlStaffAuth;
     private final Set<String> staffSessions = ConcurrentHashMap.newKeySet();
     // This prototype binds exclusively to loopback. Keep separate bounded budgets for reads and writes.
     private final RequestBudget creates = new RequestBudget("ANYEN_CREATE_LIMIT", 60);
     private final RequestBudget receipts = new RequestBudget("ANYEN_RECEIPT_LIMIT", 240);
+    private final RequestBudget staffLogins = new RequestBudget("ANYEN_STAFF_LOGIN_LIMIT", 10);
 
     private static final class RequestBudget {
         private final int limit;
@@ -55,11 +58,12 @@ public final class ReservationController implements HttpHandler {
         return false;
     }
     public ReservationController(ReservationService service, String staffKey, String databaseMode,
-                                 BooleanSupplier readiness) {
+                                 BooleanSupplier readiness, SqlServerStaffAuthStore sqlStaffAuth) {
         this.service = service;
-        key = staffKey.getBytes(StandardCharsets.UTF_8);
+        key = staffKey == null ? new byte[0] : staffKey.getBytes(StandardCharsets.UTF_8);
         this.databaseMode = databaseMode;
         this.readiness=readiness;
+        this.sqlStaffAuth=sqlStaffAuth;
     }
 
     private static String decodeField(String encoded) {
@@ -115,7 +119,8 @@ public final class ReservationController implements HttpHandler {
     private boolean staffAuthorized(HttpExchange x) {
         String authorization = x.getRequestHeaders().getFirst("Authorization");
         if (authorization == null || !authorization.startsWith("Bearer ")) return false;
-        return staffSessions.contains(authorization.substring("Bearer ".length()).trim());
+        String token=authorization.substring("Bearer ".length()).trim();
+        return sqlStaffAuth==null ? staffSessions.contains(token) : sqlStaffAuth.isAuthorized(token);
     }
     public void handle(HttpExchange x) throws IOException {
         String correlationId=null;
@@ -137,23 +142,40 @@ public final class ReservationController implements HttpHandler {
             } else if (path.equals("/api/tables") && method.equals("GET")) {
                 send(x,200,service.availability(service.arrival(fields(x.getRequestURI().getRawQuery()))));
             } else if (path.equals("/api/staff/login") && method.equals("POST")) {
+                if (!allowed(x, staffLogins)) return;
                 String type = x.getRequestHeaders().getFirst("Content-Type");
                 if (type == null || !"application/x-www-form-urlencoded".equalsIgnoreCase(type.split(";",2)[0].trim())) {
                     send(x,415,Map.of("error","Cần gửi biểu mẫu đăng nhập nhân viên.")); return;
                 }
                 byte[] body=x.getRequestBody().readNBytes(4097);
                 if(body.length>4096){send(x,413,Map.of("error","Phiếu quá dài."));return;}
-                String supplied=fields(new String(body,StandardCharsets.UTF_8)).getOrDefault("key","");
-                if(!MessageDigest.isEqual(key,supplied.getBytes(StandardCharsets.UTF_8))){
-                    send(x,401,Map.of("error","Mã truy cập nhân viên chưa đúng.")); return;
+                Map<String,String> credentials=fields(new String(body,StandardCharsets.UTF_8));
+                String token;
+                if(sqlStaffAuth!=null){
+                    char[] password=credentials.getOrDefault("password","").toCharArray();
+                    try {
+                        token=sqlStaffAuth.login(credentials.getOrDefault("email",""),password,
+                            x.getRemoteAddress().getAddress().getHostAddress(),
+                            x.getRequestHeaders().getFirst("User-Agent"));
+                    } finally {
+                        Arrays.fill(password,'\0');
+                    }
+                    if(token==null){send(x,401,Map.of("error","Email hoặc mật khẩu không đúng."));return;}
+                } else {
+                    String supplied=credentials.getOrDefault("key","");
+                    if(!MessageDigest.isEqual(key,supplied.getBytes(StandardCharsets.UTF_8))){
+                        send(x,401,Map.of("error","Mã truy cập nhân viên chưa đúng.")); return;
+                    }
+                    token=UUID.randomUUID().toString();
+                    staffSessions.add(token);
                 }
-                String token=UUID.randomUUID().toString();
-                staffSessions.add(token);
                 send(x,200,Map.of("token",token));
             } else if (path.equals("/api/staff/logout") && method.equals("POST")) {
                 String authorization=x.getRequestHeaders().getFirst("Authorization");
                 if(authorization!=null && authorization.startsWith("Bearer ")){
-                    staffSessions.remove(authorization.substring("Bearer ".length()).trim());
+                    String token=authorization.substring("Bearer ".length()).trim();
+                    if(sqlStaffAuth==null) staffSessions.remove(token);
+                    else sqlStaffAuth.logout(token);
                 }
                 send(x,200,Map.of("ok",true));
             } else if (path.startsWith("/api/staff/") && !staffAuthorized(x)) {

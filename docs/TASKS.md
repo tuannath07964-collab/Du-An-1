@@ -38,7 +38,7 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 | DB4–DB6 | Cao, ảnh hưởng trùng bàn, điểm, thanh toán và lịch sử | DB1–DB3, ranh giới 120 phút, chuyển ngày và tải lại dữ liệu |
 | UI1–UI4 | Trung bình, có thể sai phiếu hoặc tính lại món sai | DB1–DB6, sự kiện giữa các tab và xác thực lại khi ghi |
 | M1–M3 | Trung bình, lỗi bộ nhớ, giải mã hoặc mất trải nghiệm mở trực tiếp | Tệp gốc, IndexedDB, WebGL và quy tắc autoplay |
-| J1–J2 | Trung bình trong prototype, cao nếu triển khai dùng chung | JDK 21, Maven hoặc JDK jar, loopback, khóa nhân viên |
+| J1–J2 | Trung bình trong prototype, cao nếu triển khai dùng chung | JDK 21, Maven, loopback, tài khoản/session SQL |
 | REF, QA | Trung bình, thay đường dẫn có thể làm hỏng cả trang | Thứ tự script và CSS, kiểm thử trên file và HTTP |
 | ARC, DEL | Cao, đổi dữ liệu hoặc loại bỏ chức năng | Quyết định của chủ dự án và bản khôi phục |
 
@@ -299,9 +299,9 @@ DB1–DB6 trước các luồng giao diện ghi dữ liệu. Các sửa Java và
 ## Quyết định và công việc còn mở
 
 - Hóa đơn 0 đồng được cộng 0 điểm. Quyết định ngày 03/12 về xuất SQL đã được thay thế khi chốt bản trình diễn. Cổng điều hành đã gỡ điểm vào chức năng này.
-- Cần người dùng phê duyệt (ARC). Chọn cơ chế xác thực máy chủ, lưu bền và ánh xạ các trường mở rộng trước khi kết nối Java với cơ sở dữ liệu. Mô hình hiện hành là [ERD 11 thực thể](erd-11-thuc-the.png). Chủ dự án xác nhận ngày 04/12 đã bỏ tệp SQL mẫu cũ.
+- Đã kết nối backend đặt bàn với SQL Server và thêm xác thực tài khoản nhân viên phía máy chủ. Còn đối chiếu/mở rộng nghiệp vụ so với [ERD 11 thực thể](erd-11-thuc-the.png), tích hợp frontend và hoàn thiện phân quyền chi tiết.
 - Cần người dùng phê duyệt (DEL). Xóa cache, tài sản, chuyển hướng cũ, icon và chức năng thử nghiệm là những đề xuất có điều kiện.
-- Chưa thực hiện. Xác định chính sách giờ mở cửa, thời hạn lưu phiếu và cách thu hồi khóa nhân viên trước khi bật các giới hạn này cho người dùng.
+- Phiên SQL hết hạn sau 8 giờ và thu hồi được qua logout; vô hiệu hóa tài khoản cũng chặn phiên ở request kế tiếp. Còn cần quy trình quản trị/thu hồi đồng loạt phiên và chính sách retention phiếu trước khi mở dịch vụ công khai.
 - Chưa kiểm chứng trên thiết bị vật lý. Các dòng theo nhóm chỉ phản ánh hành vi có bằng chứng nêu trên. Đã đo tương phản bằng axe-core và mô phỏng khung 390 px. Chưa kiểm thử trên thiết bị cảm ứng vật lý.
 
 ## Mốc kiểm tra bổ sung
@@ -357,8 +357,12 @@ Mục tiêu hiện tại là nộp bài và trình diễn tại quán. Các đ�
 
 ## Tiến độ backend SQL sau mốc audit
 
-- Đã áp dụng Flyway V1/V2 lên SQL Server Express dùng riêng cho integration test; repository đặt bàn ghi khách hàng, hóa đơn và lịch sử trong một transaction. Bàn được khóa để tuần tự hóa yêu cầu tranh chỗ; phiếu tồn tại sau khi backend restart.
+- Đã chạy trực tiếp script V1–V4 bằng sqlcmd trên SQL Server Express database kiểm thử cô lập; đủ 11 bảng ERD và 13 FK lõi. Chưa xác minh Flyway schema history trên database nghiệp vụ. Repository đặt bàn ghi khách hàng, hóa đơn và lịch sử trong một transaction; bàn được khóa để tuần tự hóa yêu cầu tranh chỗ; phiếu tồn tại sau khi backend restart.
+- V4 lưu mã tra cứu cũ `HOA_DON.ma_cu` và chặn trùng bằng unique filtered index. Database nghiệp vụ người dùng chưa được chọn/cấu hình hoặc thay đổi.
 - `POST /api/reservations` hỗ trợ `Idempotency-Key`: cùng khóa/cùng payload trả lại phiếu đã tạo; khác payload trả `409`. Khóa ứng dụng SQL Server tuần tự hóa retry đồng thời cùng khóa. Đây chưa phải giải pháp idempotency dùng chung cho các API thanh toán/voucher chưa được xây dựng.
 - `/api/ready` kiểm tra kết nối database. Flyway hỗ trợ user riêng qua `ANYEN_MIGRATION_USER` và `ANYEN_MIGRATION_PASSWORD`; tài khoản ứng dụng nên chỉ có quyền runtime cần thiết.
 - Backend phải đóng gói bằng Maven trước khi test/chạy; không còn đường biên dịch trực tiếp `javac` thiếu JDBC/Flyway/Hikari.
-- Còn mở P0: auth/password phía server và RBAC thực (staff bootstrap key hiện vẫn dùng chung), tích hợp frontend nghiệp vụ khỏi localStorage, migration và đối soát dữ liệu, các API còn thiếu, backup/restore, kiểm thử production/security và pipeline CI. Không xem các giai đoạn này là hoàn tất; SQL Express hiện chỉ là môi trường thử nghiệm.
+- Đã thêm SQL staff account: PBKDF2-HMAC-SHA256, provisioning chủ động, chỉ role `Nhân viên`/`Quản lý` được đăng nhập, token chỉ lưu dạng hash trong SQL và phiên tồn tại qua restart. Chế độ RAM vẫn dùng bootstrap key dùng chung; SQL RBAC hiện mới là kiểm soát vai trò nhân sự ở API quầy, chưa có quyền chi tiết theo hành động.
+- Đã có công cụ sao lưu localStorage mã hóa AES-256-GCM, kiểm tra cấu trúc/ID/khóa ngoại và preflight tĩnh một số ràng buộc SQL tại `tools/local-data-backup.html`; test Node xác minh seed, hash tài khoản mẫu/cũ, mã tra cứu cũ và vòng mã hóa/giải mã. Preflight chưa kết nối database đích và không ghi SQL.
+- Đã thêm `.github/workflows/ci.yml`: Windows CI đóng gói Java 21 và chạy frontend, backup/preflight, HTTP API tests. Chưa xác minh workflow chạy trên GitHub-hosted runner; SQL Server integration vẫn cần runner/database riêng.
+- Còn mở P0: tích hợp frontend nghiệp vụ khỏi localStorage, SQL import/dry-run trên DB đích/đối soát/khôi phục, các domain API còn thiếu, quản trị nhân sự/thu hồi phiên, kiểm thử production/security và pipeline CI. Không xem các giai đoạn này là hoàn tất; SQL Express chỉ là môi trường thử nghiệm.

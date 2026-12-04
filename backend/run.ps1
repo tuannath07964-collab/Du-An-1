@@ -2,7 +2,7 @@ param([int]$Port=8081)
 $ErrorActionPreference = 'Stop'
 $runtimeDirectory = Join-Path $env:TEMP "AnYen-backend-$Port"
 New-Item -ItemType Directory -Path $runtimeDirectory -Force | Out-Null
-if (-not $env:ANYEN_STAFF_KEY) {
+if (-not $env:ANYEN_DB_URL -and -not $env:ANYEN_STAFF_KEY) {
     $keyPath = Join-Path $runtimeDirectory 'staff-key.txt'
     if (-not (Test-Path -LiteralPath $keyPath)) {
         [IO.File]::WriteAllText($keyPath,[Guid]::NewGuid().ToString('N'))

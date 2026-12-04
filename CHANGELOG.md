@@ -1,5 +1,14 @@
 # CHANGELOG - AnYen Reservation Concept
 
+## 05/12/2026
+
+- [Added] GitHub Actions CI cho build Java 21, kiểm thử frontend, backup/preflight và HTTP API trên Windows.
+- [Added] Flyway V4 thêm cột `HOA_DON.ma_cu` và unique filtered index để bảo toàn mã tra cứu cũ từ dữ liệu localStorage.
+- [Added] Công cụ sao lưu localStorage bằng AES-256-GCM, xác thực 11 bảng/ID/khóa ngoại và preflight tĩnh tương thích SQL; chưa kết nối DB đích hay nhập dữ liệu.
+- [Added] Tài khoản nhân viên riêng trong SQL mode, PBKDF2-HMAC-SHA256 password hashing, provisioner có kiểm tra email trùng và role.
+- [Added] Bearer session hash lưu SQL Server, hết hạn sau 8 giờ, xác minh tài khoản hoạt động/vai trò theo từng request và thu hồi khi logout; thêm giới hạn đăng nhập 10 lần/phút và Flyway V3 index.
+- [Changed] Trang quầy dùng email/mật khẩu ở SQL mode; bootstrap key chỉ còn dùng cho demo RAM.
+
 ## 04/12/2026
 
 - [Added] `POST /api/reservations` hỗ trợ `Idempotency-Key` ổn định qua restart, khóa trùng đồng thời trên SQL Server, đồng thời kiểm thử trường hợp retry đổi payload.

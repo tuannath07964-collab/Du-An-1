@@ -1,0 +1,18 @@
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
+
+IF COL_LENGTH('dbo.HOA_DON', 'ma_cu') IS NULL
+    ALTER TABLE dbo.HOA_DON ADD ma_cu NVARCHAR(36) NULL;
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.HOA_DON')
+      AND name = N'UX_HOA_DON_ma_cu'
+)
+    CREATE UNIQUE INDEX UX_HOA_DON_ma_cu
+        ON dbo.HOA_DON(ma_cu)
+        WHERE ma_cu IS NOT NULL;
+GO
