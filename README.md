@@ -1,6 +1,6 @@
 # An Yên — Website đặt bàn nhà hàng
 
-Concept website đặt bàn nhà hàng đa trang (frontend hiện vẫn dùng localStorage cho 11 thực thể, nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 21 tại cổng `8081`, hỗ trợ SQL Server cho luồng đặt bàn và tài khoản/phiên nhân viên; phần frontend nghiệp vụ còn đang chuyển đổi.
+Concept website đặt bàn nhà hàng đa trang (đặt bàn, bảng điều phối hôm nay, hội viên và toàn bộ quầy/quản trị gọi SQL API; nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 21 tại cổng `8081`.
 
 ---
 
@@ -11,7 +11,7 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 ```text
 .
 ├── index.html                        # Trang chủ: intro Canvas/GSAP, Linh Long 3D, không gian 3D, đặt nhanh & điều phối hôm nay
-├── dat-ban.html                      # Đặt bàn 3 bước, chọn món trước, ví ưu đãi & tab Lịch hẹn / Điểm thưởng
+├── dat-ban.html                      # Đặt bàn SQL qua API, xem bàn theo giờ, tra cứu/hủy; miền món/ưu đãi chưa tích hợp
 ├── login.html                        # Đăng nhập, đăng ký hội viên (+50 điểm)
 ├── admin.html                        # Cổng điều hành (Nhân viên & Quản lý): tiếp đón, đơn hàng, doanh thu và nhân sự theo vai trò
 ├── quan-ly.html                      # Lối vào cũ tự động chuyển hướng sang admin.html
@@ -19,16 +19,17 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 ├── frontend/src/
 │   ├── styles/                       # tokens.css, daylight.css, components/ và pages/
 │   └── js/
-│       ├── data/anyen-db.js          # API chung cho các module dữ liệu, đặt bàn, hóa đơn và ví ưu đãi
+│       ├── data/anyen-db.js          # Dữ liệu demo/legacy; admin.html không nạp module này
+│       ├── data/booking-api.js       # Client API SQL cho luồng đặt bàn chính
+│       ├── data/member-api.js        # Client API hội viên; token Bearer theo tab trong sessionStorage
 │       ├── ui/anyen-ui.js            # Navbar dùng chung, toast, hộp thoại xác nhận, icon SVG & ảnh món ăn
-│       ├── ui/booking-receipt.js     # Lưu SĐT gắn theo mã đặt bàn trên trình duyệt khách
 │       ├── features/models-3d/model-loader.js     # Nạp mô hình GLB qua HTTP hoặc file-preview.js khi mở bằng file://
 │       ├── features/music-player/player.js      # Trình phát nhạc nền chung, canvas visualizer & lưu nhạc cá nhân vào IndexedDB
 │       └── pages/
 │           ├── home/intro-loader.js         # Canvas 2D KVCore loader (có nút bỏ qua), GSAP & hoạt ảnh Linh Long
 │           ├── home/space-viewer.js         # Tương tác mô hình nhà hàng 3D, 5 điểm tham quan & thanh công cụ góc nhìn
-│           ├── home/quick-booking.js  # Form đặt nhanh & đồng bộ bảng điều phối / sơ đồ khu vực trên index.html
-│           ├── booking.js            # Logic trang dat-ban.html (3 bước đặt bàn, modal bàn bận, ví ưu đãi, tra cứu)
+│           ├── home/quick-booking.js  # Gửi đặt nhanh và bảng điều phối hôm nay qua SQL API
+│           ├── booking.js            # Điều phối trang đặt bàn SQL/API
 │           ├── login/login-page.js              # Logic trang login.html (đăng nhập, đăng ký)
 │           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, nhân sự)
 │           └── admin-redirect.js     # Script chuyển hướng cho quan-ly.html
@@ -51,7 +52,7 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 │   └── vendor/                       # gsap-3.12.5.min.js, model-viewer-4.4.0.min.js, tailwind-3.4.17.css & .LICENSE
 ├── music/                            # playlist.json, README.txt, tệp MP3 mẫu & thư mục covers/
 ├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
-├── tools/                            # Tiện ích đóng gói GLB và sao lưu localStorage đã mã hóa
+├── tools/                            # Tiện ích 3D, backup đã mã hóa và CLI import SQL có dry-run
 ├── tests/                            # kiểm thử dữ liệu, HTTP Java và trình duyệt
 ├── docs/                             # TASKS.md, ERD và tài liệu rà soát dự án
 ├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
@@ -74,16 +75,17 @@ Mở `http://127.0.0.1:8080/` bằng Chrome hoặc Edge có WebGL 2. Toàn bộ 
 
 | Trang | Chức năng |
 |---|---|
-| `index.html` | Intro có nút bỏ qua (`#skip`), Linh Long 3D, khám phá nhà hàng theo 5 điểm tham quan, đặt nhanh và xem tình hình phục vụ trong ngày |
-| `login.html` | Đăng ký (+50 điểm chào mừng), đăng nhập hội viên, chọn nhanh tài khoản mẫu |
-| `dat-ban.html` | Đặt bàn 3 bước (chọn thời gian/số khách, chọn bàn theo khung giờ, chọn món & ưu đãi từ ví); tab `Lịch hẹn & Điểm thưởng` để xem thẻ hội viên, ví ưu đãi và tra cứu/hủy đơn |
-| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, tiếp nhận đơn, drawer gọi món an toàn chống bấm nhầm x2, thu ngân 4 mốc tiến trình, đổi điểm lấy ưu đãi, báo cáo và quản lý nhân sự |
+| `index.html` | Intro, Linh Long 3D, đặt nhanh và bảng điều phối tổng hợp hôm nay qua SQL API |
+| `login.html` | Đăng ký (+50 điểm chào mừng), đăng nhập hội viên SQL, xem điểm và ví voucher |
+| `dat-ban.html` | Chọn thời gian/bàn qua SQL API, tạo đặt bàn, tra cứu/hủy bằng mã và điện thoại. Đặt món trước, ví ưu đãi và điểm chưa nối API |
+| `admin.html` | Cổng nhân viên và quản lý: sơ đồ bàn & tiếp đón, thực đơn, hóa đơn, thu ngân/voucher/điểm, báo cáo và nhân sự qua SQL API |
 | `quan-ly.html` | Lối vào cũ chuyển hướng sang `admin.html` |
 
 ### Giao diện, ví ưu đãi & sơ đồ bàn
 
 - **Bảng màu & chú giải chung:** Giao diện giấy gạo và xanh trà dùng bảng màu trong `frontend/src/styles/daylight.css`; nút chính màu xanh ngọc đậm. Sơ đồ trang chủ tổng hợp bàn theo ngày hôm nay, còn Bước 02 ở `dat-ban.html` lọc theo ngày và giờ đang chọn. Cả hai trang dùng chung chú giải trong `frontend/src/styles/components/table-map.css`: xanh còn bàn, cam chờ xác nhận, đỏ đã xác nhận hoặc đang phục vụ, xám bảo trì.
-- **Ví hội viên & ưu đãi:** Nhân viên mở mục **Khách hàng** trong `admin.html`, chọn ưu đãi rồi đổi điểm vào ví hội viên (`ANYEN10` cần 50 điểm, `LINHLONG50K` cần 100 điểm, `VIP15` cần 150 điểm). Ví hội viên và bộ chọn ưu đãi hiển thị số lượt còn lại theo từng loại; mỗi lượt đổi dùng cho một hóa đơn. Đặt bàn giữ một lượt, hủy đơn hoặc gỡ ưu đãi trước thanh toán trả lượt về ví, thanh toán tiêu một lượt.
+- **Bảng điều phối trang chủ:** Lấy tổng lượt đặt, khách và trạng thái từng bàn trong ngày từ `GET /api/tables/today`. API không trả thông tin liên hệ, mã phiếu hoặc giờ đến. Bảng này cần backend kết nối SQL Server.
+- **Ví hội viên & ưu đãi:** Đăng ký/đăng nhập, điểm và ví voucher được đọc từ SQL Server. Token Bearer được giữ trong `sessionStorage` theo tab và thu hồi khi đăng xuất. Quầy áp dụng voucher, thanh toán và cộng điểm qua transaction SQL; `admin.html` không nạp `AnyenDB`.
 - **Thu ngân & tra cứu:** Thu ngân ghi nhận hình thức thanh toán sau bữa ăn; thanh tiến trình hiển thị bốn mốc từ chờ xác nhận đến đã thanh toán. Khách lưu mã phiếu trên hộp xác nhận rồi nhập mã cùng số điện thoại đã đặt để tra lại lịch hẹn.
 - **Tương tác mô hình 3D:** Mô hình nhà hàng tự xoay khi mở (trừ khi thiết bị bật giảm chuyển động); chạm để dừng/tiếp tục, kéo để xoay góc nhìn, chọn tên khu vực dưới mô hình để xem chi tiết và chuyển sang `dat-ban.html?zone=...`. Nhấn `Esc` để đóng thẻ điểm tham quan và đưa camera về góc ban đầu. Linh Long bắt đầu ở trạng thái nghỉ (`AnYen_Life`) và nút **Đánh thức Linh Long** phát lại hoạt ảnh gầm (`AnYen_Roar`).
 
@@ -103,6 +105,10 @@ Script đóng gói mã nguồn khi Maven có trên `PATH`; nếu không, cần c
 - Trang quầy nhân viên (bản thử backend): `http://127.0.0.1:8081/admin.html`
 - Khi dùng RAM demo: mã bootstrap quầy tự sinh vào `%TEMP%\AnYen-backend-8081\staff-key.txt` hoặc nhận từ `ANYEN_STAFF_KEY`. Đây là khóa dùng chung chỉ cho demo.
 - Khi dùng SQL Server: tạo tài khoản nhân viên riêng bằng provisioner bên dưới. Đăng nhập dùng email/mật khẩu, PBKDF2-HMAC-SHA256 (210.000 vòng); phiên Bearer lưu dạng SHA-256 trong SQL, hết hạn sau 8 giờ và có thể thu hồi qua `/api/staff/logout`. API quầy chỉ chấp nhận tài khoản đang hoạt động có vai trò `Nhân viên` hoặc `Quản lý`.
+- Khi chạy frontend tại `http://127.0.0.1:8080`, trang đặt bàn gọi API tại `http://127.0.0.1:8081/api`; có thể đổi URL bằng `window.ANYEN_API_BASE`. Backend mặc định chỉ cho phép CORS từ hai origin localhost:8080; đặt `ANYEN_CORS_ORIGINS` (danh sách origin phân tách bằng dấu phẩy) khi dùng origin khác.
+- Giao diện đặt bàn chính yêu cầu `/api/ready` báo `database: "sqlserver"`; chế độ RAM chỉ dùng giao diện demo backend riêng, không nhận đặt bàn từ `dat-ban.html`.
+- API quầy, phân quyền quản lý và hợp đồng lỗi được mô tả tại [docs/quan-tri-sql-api.md](docs/quan-tri-sql-api.md). Để nhập bản backup mã hóa, chạy `tools/import-local-backup.ps1` với `--dry-run` trước `--commit`; giữ mật khẩu backup ngoài dòng lệnh.
+- GitHub Actions chạy SQL Server 2022 service và thực thi `tests/sqlserver-persistence.cjs` với database cô lập.
 
 Tạo tài khoản quản lý đầu tiên sau khi cấu hình SQL environment và đóng gói JAR. Không đưa mật khẩu vào tham số dòng lệnh hoặc commit vào file:
 
@@ -118,28 +124,35 @@ Remove-Item Env:ANYEN_STAFF_PASSWORD,Env:ANYEN_STAFF_EMAIL,Env:ANYEN_STAFF_NAME,
 
 Provisioner chỉ thêm tài khoản mới và từ chối email đã tồn tại; mật khẩu được lưu dưới dạng PBKDF2 hash. Có thể đặt `ANYEN_STAFF_ROLE` là `Nhân viên` để tạo tài khoản quầy. SQL mode không dùng `ANYEN_STAFF_KEY`.
 
-Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Danh sách bàn mẫu gồm 10 bàn (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`). Khi có SQL URL, đơn lưu vào SQL Server, Flyway áp dụng migration và dữ liệu giữ sau restart; khi không có SQL URL, ứng dụng dùng kho RAM chỉ cho demo cục bộ. Mã phiếu là UUID ngẫu nhiên nếu không có khóa idempotency; khi gửi khóa, mã phiếu được tạo ổn định để hỗ trợ retry. Luồng này hiện chỉ tích hợp đặt bàn/xác nhận/tra phiếu; chưa nối toàn bộ thực đơn, thanh toán, ví ưu đãi hoặc AnyenDB frontend.
+Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Danh sách bàn mẫu gồm 10 bàn (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`). Khi có SQL URL, đơn, tài khoản hội viên, hash phiên và ví voucher dùng SQL Server; Flyway áp dụng migration và dữ liệu giữ sau restart. Khi không có SQL URL, ứng dụng dùng kho RAM chỉ cho demo cục bộ; không thể đăng ký/đăng nhập hội viên. Mã phiếu là UUID ngẫu nhiên nếu không có khóa idempotency; khi gửi khóa, mã phiếu được tạo ổn định để hỗ trợ retry. Gọi món, thanh toán và miền quản trị AnyenDB chưa nối SQL.
 
 | API | Mục đích |
 |---|---|
-| `GET /api/tables?date=YYYY-MM-DD&time=HH:mm` | Danh sách bàn và trạng thái (`free`, `pending`, `confirmed`) trong khung giờ |
-| `POST /api/reservations` | Tạo đơn; form URL-encoded gồm `date`, `time`, `table`, `guests`, `name`, `phone`; hỗ trợ `Idempotency-Key` |
-| `GET /api/receipts/{receipt}` | Xem đúng đơn bằng mã UUID phiếu |
+| `GET /api/tables?date=YYYY-MM-DD&time=HH:mm&guests=4` | Bàn theo khung giờ từ SQL, gồm khu vực, sức chứa và trạng thái |
+| `POST /api/reservations` | Tạo đặt bàn bằng JSON; cần `Idempotency-Key`, dùng transaction SQL |
+| `POST /api/reservations/lookup` | Tra cứu bằng mã đặt bàn và số điện thoại |
+| `POST /api/reservations/{receipt}/cancel` | Hủy đơn bằng mã đặt bàn và số điện thoại |
+| `GET /api/tables/today` | Bảng tổng hợp hôm nay, không có PII hoặc mã phiếu |
+| `POST /api/members/register` | Tạo hội viên SQL, hash PBKDF2 và trả Bearer token |
+| `POST /api/members/login` | Đăng nhập hội viên và nhận Bearer token |
+| `GET /api/members/me` | Xem hồ sơ, điểm và ví voucher bằng Bearer token |
+| `POST /api/members/logout` | Thu hồi phiên hội viên |
 | `GET /api/staff/reservations` | Danh sách đơn tại quầy |
 | `POST /api/staff/confirm/{receipt}` | Xác nhận đơn giữ chỗ |
 
-API trả JSON. Các yêu cầu `POST` cần header `X-AnYen-Request: 1`; SQL mode dùng `POST /api/staff/login` với `email`/`password`, RAM demo dùng `key`. Bearer token gửi qua `Authorization: Bearer <token>`. Khóa `Idempotency-Key` từ 16–128 ký tự được băm ổn định thành mã phiếu: gửi lại cùng nội dung sẽ trả lại phiếu đã tạo, dùng lại khóa với dữ liệu khác nhận `409`. Hai đơn trùng bàn trong khoảng 120 phút (kể cả qua nửa đêm) nhận mã `409` cho yêu cầu đến sau; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp.
+API trả JSON. Yêu cầu ghi cần header `X-AnYen-Request: 1`; tạo đặt bàn dùng `Content-Type: application/json` và `Idempotency-Key` 16–128 ký tự. Tra cứu/hủy không đưa số điện thoại lên URL và không trả số điện thoại trong response. Dùng lại khóa idempotency cho payload khác nhận `409`. Hai lượt giữ cùng bàn trong khoảng 120 phút nhận `409`; thời điểm cách nhau đủ 120 phút có thể đặt kế tiếp. Đặc tả request/response và lỗi nằm tại [docs/luong-dat-ban-sql-api.md](docs/luong-dat-ban-sql-api.md).
 
 ---
 
 ## Dữ liệu và quy tắc đặt bàn (AnyenDB)
 
-[ERD hệ thống đặt bàn (11 thực thể)](docs/erd-11-thuc-the.png) là mô hình dữ liệu hiện hành của dự án. Chủ dự án đã bỏ tệp SQL/DuAn1.sql cũ. Bản trình diễn lưu dữ liệu trong trình duyệt.
+[ERD hệ thống đặt bàn (11 thực thể)](docs/erd-11-thuc-the.png) là mô hình dữ liệu. Hai biểu mẫu đặt bàn, bảng điều phối tổng hợp và API hội viên trên `index.html`, `dat-ban.html`, `login.html` dùng backend; đơn mới, mã đặt bàn, hồ sơ/điểm/ví hội viên không được ghi vào `localStorage`.
 
-- `frontend/src/js/data/anyen-db.js` quản lý 11 bảng mô phỏng (`VAI_TRO`, `TAI_KHOAN`, `NHAN_VIEN`, `KHACH_HANG`, `KHU_VUC`, `BAN`, `DANH_MUC`, `MON_AN`, `HOA_DON`, `CHI_TIET_HOA_DON`, `LICH_SU_HOA_DON`) trong `localStorage` dưới khóa `erd_11_thuc_the_nha_hang_v1`.
+- `frontend/src/js/data/anyen-db.js` còn được dùng cho miền quản trị mô phỏng trong `localStorage` dưới khóa `erd_11_thuc_the_nha_hang_v1`; `index.html` và `login.html` không tải AnyenDB.
+- Trang hội viên chỉ lưu Bearer token trong `sessionStorage` theo tab. Đăng ký/đăng nhập yêu cầu SQL Server; PBKDF2-HMAC-SHA256 băm mật khẩu, SQL lưu hash token phiên và thu hồi khi logout.
 - Mỗi lượt đặt giữ một bàn trong `DINING_MINUTES = 120` phút. Khi khách chưa chọn bàn, hệ thống tìm bàn đủ chỗ nhỏ nhất còn trống trong khung giờ đã chọn.
 - Hóa đơn đi theo luồng `Chờ xác nhận` → `Đã xác nhận` → `Đang phục vụ` → `Đã thanh toán` (hoặc `Đã hủy` từ các trạng thái chưa chốt). Đơn đã hủy hoặc đã thanh toán giải phóng khung giờ.
-- Đây là bản concept chạy trên trình duyệt: tài khoản demo và mật khẩu nằm trong dữ liệu cục bộ, phân quyền giao diện chỉ phục vụ trình diễn. Khi triển khai thực tế cần xác thực, phân quyền và lưu trữ phía máy chủ. Hai lỗi trùng bàn qua nửa đêm và nhận nhầm hội viên dùng lại ID 6 đã có bản sửa và ca hồi quy. Xem [kết quả kiểm thử hai lỗi](docs/TASKS.md#bao-cao-kiem-tra-code).
+- Cổng quản trị vẫn là bản concept dùng dữ liệu trình duyệt; tài khoản mẫu và phân quyền giao diện chỉ phục vụ trình diễn. Điểm/ví hội viên đọc từ SQL nhưng quản lý đổi voucher trong quản trị chưa tích hợp. Xem [đặc tả API đặt bàn, bảng hôm nay và hội viên](docs/luong-dat-ban-sql-api.md).
 
 ---
 
@@ -158,10 +171,10 @@ Trước khi chuyển dữ liệu trình duyệt sang SQL, mở `http://127.0.0.
 
 ```sh
 mvn -f backend/pom.xml package
-node --test tests/backend-reservations.cjs tests/check-reservations.cjs
+node --test --test-force-exit tests/backend-reservations.cjs tests/browser-smoke.cjs tests/check-reservations.cjs tests/local-data-backup.cjs tests/sqlserver-persistence.cjs
 ```
 
-GitHub Actions workflow tại `.github/workflows/ci.yml` chạy build Java 21, kiểm thử tầng dữ liệu, backup/preflight và HTTP API trên Windows. Workflow không kết nối SQL Server thật; kiểm thử SQL Server cần môi trường database cô lập riêng.
+SQL Server integration test được bỏ qua nếu thiếu `ANYEN_DB_URL`, `ANYEN_DB_USER` và `ANYEN_DB_PASSWORD`; chỉ chạy với database cô lập. GitHub Actions workflow tại `.github/workflows/ci.yml` chạy build Java 21, kiểm thử tầng dữ liệu, backup/preflight và HTTP API trên Windows, không kết nối SQL Server thật.
 
 ---
 
@@ -198,13 +211,13 @@ Nhân viên dùng sơ đồ bàn, đơn hàng và danh sách khách. Quản tr�
 
 ### Backend thử nghiệm
 
-> Trạng thái triển khai: backend chọn SQL Server khi có cấu hình; các script schema V1–V4 đã được chạy kiểm tra trên database SQL Server Express cô lập. Database nghiệp vụ chưa được cấu hình trong môi trường hiện tại. Chế độ RAM chỉ là fallback demo. Frontend nghiệp vụ chính vẫn dùng localStorage; RBAC hiện mới giới hạn API cho hai vai trò nhân sự, chưa có phân quyền chi tiết theo từng hành động. Chưa production-ready.
+> Trạng thái triển khai: backend chọn SQL Server khi có cấu hình; schema V1–V5 dùng migration Flyway. Database nghiệp vụ chưa được cấu hình trong môi trường hiện tại. Chế độ RAM chỉ là fallback demo và không hỗ trợ tài khoản hội viên. Hai biểu mẫu đặt bàn, bảng điều phối tổng hợp và API hội viên dùng SQL API; miền quản trị/món/đổi voucher còn dùng AnyenDB localStorage. RBAC chưa có phân quyền chi tiết theo từng hành động. Chưa production-ready.
 
 ### Database migration
 
 - Schema SQL Server bám theo ERD 11 thực thể tại `docs/erd-11-thuc-the.png`.
 - Flyway được dùng để quản lý phiên migration.
-- Đã chạy trực tiếp script V1–V4 trên database kiểm thử SQL Server cô lập: đủ 11 bảng ERD và các quan hệ FK; V4 thêm cột/index lưu mã phiếu cũ. Chưa xác minh Flyway schema history trên database nghiệp vụ; database đó chưa được chọn/cấu hình hoặc thay đổi.
+- V1–V5 là các migration theo ERD; V4 thêm cột/index lưu mã phiếu cũ, V5 thêm index ví voucher hội viên. Chưa xác minh Flyway schema history trên database nghiệp vụ; database đó chưa được chọn/cấu hình hoặc thay đổi.
 - HikariCP quản lý connection pool; Microsoft JDBC Driver kết nối SQL Server.
 - Các trường bổ sung cho phiếu, phiên đăng nhập, ví voucher và idempotency nằm trong migration `V1`; `V3` thêm unique index cho session hash; `V4` giữ mã tra cứu phiếu cũ (`ma_cu`) với unique filtered index.
 - Không áp dụng migration hoặc ghi dữ liệu nghiệp vụ vào database trước khi backup và dry-run migration localStorage thành công.
@@ -214,7 +227,7 @@ Nhân viên dùng sơ đồ bàn, đơn hàng và danh sách khách. Quản tr�
 - `GET /api/health` là liveness; `GET /api/ready` kiểm tra kết nối database và trả `503` khi SQL chưa sẵn sàng.
 - `docker-compose.yml` chỉ tạo SQL Server dev container; đặt mật khẩu mạnh trong `.env` (không commit) trước khi chạy.
 
-Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ cục bộ áp dụng mặc định 60 yêu cầu tạo phiếu, 240 yêu cầu tra phiếu và 10 lần đăng nhập nhân viên trong mỗi phút. Có thể đặt các biến môi trường `ANYEN_CREATE_LIMIT`, `ANYEN_RECEIPT_LIMIT` và `ANYEN_STAFF_LOGIN_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.
+Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa nhỏ nhất phù hợp. Máy chủ áp dụng mặc định 120 yêu cầu xem bàn, 60 yêu cầu tạo phiếu, 20 yêu cầu tra cứu/hủy và 10 lần đăng nhập nhân viên trong mỗi phút. Có thể đặt `ANYEN_TABLES_LIMIT`, `ANYEN_CREATE_LIMIT`, `ANYEN_LOOKUP_LIMIT` và `ANYEN_STAFF_LOGIN_LIMIT` trước khi khởi động. Khi chạm giới hạn, API trả HTTP 429 kèm `Retry-After`.
 
 ### Kiểm thử trình duyệt và bản đóng gói
 

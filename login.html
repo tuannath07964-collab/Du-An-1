@@ -34,7 +34,7 @@
           </div>
 
           <p class="text-sm text-[#b9c5bc] leading-relaxed">
-            Đăng nhập tài khoản hội viên để đặt bàn nhanh, xem lại lịch hẹn, theo dõi điểm tích lũy và nhận ưu đãi theo hạng thành viên tại An Yên.
+            Đăng nhập để xem hồ sơ hội viên, điểm tích lũy và ví voucher được lưu trong SQL Server.
           </p>
 
           <div class="rounded-2xl overflow-hidden border border-white/10 bg-[#0b100d] relative group">
@@ -54,8 +54,8 @@
             <div class="font-semibold text-[#f4d9a0]">Quyền lợi hội viên An Yên</div>
             <ul class="space-y-1 text-[#c4d1c7]">
               <li>✦ Tặng ngay 50 điểm chào mừng khi đăng ký mới</li>
-              <li>✦ Tự động tích điểm sau mỗi hóa đơn thanh toán</li>
-              <li>✦ Quản lý lịch hẹn &amp; hủy đặt bàn trực tuyến nhanh chóng</li>
+              <li>✦ Tặng 50 điểm chào mừng khi đăng ký mới</li>
+              <li>✦ Xem số dư voucher và trạng thái sử dụng trong ví</li>
             </ul>
           </div>
         </div>
@@ -66,7 +66,7 @@
         </div>
       </section>
 
-      <!-- Right: Customer Auth Forms & Quick Demo Accounts -->
+      <!-- Right: SQL-backed member authentication and wallet -->
       <section class="lg:col-span-7 ay-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
         <div id="active-session-banner" class="hidden rounded-2xl bg-[#88f9c0]/10 border border-[#88f9c0]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -137,7 +137,7 @@
             </div>
             <div>
               <label for="reg-pass" class="block text-xs font-medium text-[#f4d9a0] mb-1.5">Mật khẩu</label>
-              <input id="reg-pass" name="mat_khau" type="password" required minlength="4" placeholder="Tối thiểu 4 ký tự" class="ay-input" />
+              <input id="reg-pass" name="mat_khau" type="password" required minlength="8" maxlength="128" placeholder="Từ 8 đến 128 ký tự" class="ay-input" />
             </div>
             <div class="ay-note rounded-xl bg-[#88f9c0]/10 border border-[#88f9c0]/25 px-3.5 py-2.5 text-xs text-[#88f9c0]">
               Tặng ngay 50 điểm tích lũy thành viên khi đăng ký mới tại An Yên.
@@ -148,29 +148,25 @@
           </form>
         </div>
 
-        <!-- Sample Customer Accounts -->
-        <div class="pt-5 border-t border-white/10 space-y-3">
+        <section id="member-dashboard" class="hidden pt-5 border-t border-white/10 space-y-3">
           <div>
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-[#f4d9a0]">Dùng nhanh tài khoản hội viên mẫu</h2>
-            <p class="text-[11px] text-[#98a59b]">Chọn một tài khoản khách hàng mẫu để trải nghiệm đặt bàn, tích điểm và xem lịch hẹn.</p>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[#f4d9a0]">Tài khoản hội viên SQL</h2>
+            <p class="text-[11px] text-[#98a59b]">Số dư và ví voucher hiện tại từ SQL Server.</p>
           </div>
-          <div id="demo-accounts-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-        </div>
+          <div class="rounded-xl border border-white/10 bg-black/25 p-4 flex items-center justify-between">
+            <span class="text-xs text-[#c4d1c7]">Điểm tích lũy</span>
+            <strong id="member-points" class="text-lg text-[#88f9c0]">0</strong>
+          </div>
+          <div id="member-voucher-list" class="space-y-2"></div>
+          <button type="button" id="refresh-member-wallet" class="ay-btn-ghost px-3 py-2 text-xs">Làm mới số dư</button>
+        </section>
 
       </section>
     </div>
   </main>
 
-  <script src="frontend/src/js/core/formatters.js"></script>
-<script src="frontend/src/js/core/credentials.js"></script>
-<script src="frontend/src/js/data/schema.js"></script>
-<script src="frontend/src/js/data/seed.js"></script>
-<script src="frontend/src/js/data/auth.js"></script>
-<script src="frontend/src/js/data/vouchers.js"></script>
-<script src="frontend/src/js/data/tables.js"></script>
-<script src="frontend/src/js/data/reservations.js"></script>
-  <script src="frontend/src/js/data/storage.js"></script>
-  <script src="frontend/src/js/data/anyen-db.js"></script>
+  <script src="frontend/src/js/data/api-client.js"></script>
+  <script src="frontend/src/js/data/member-api.js"></script>
   <script src="frontend/src/js/ui/anyen-ui.js"></script>
   <script src="frontend/src/js/features/music-player/visualizer-core.js"></script>
 <script src="frontend/src/js/features/music-player/tag-reader.js"></script>

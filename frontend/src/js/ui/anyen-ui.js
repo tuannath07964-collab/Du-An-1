@@ -26,11 +26,27 @@
     trash: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>'
   };
 
+  function escapeHtml(value) {
+    if (global.AnyenDB?.escapeHtml) return global.AnyenDB.escapeHtml(value);
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+  }
+
+  function sessionContext() {
+    return global.AnYenMemberApi?.getSessionContext?.() ||
+      global.AnyenDB?.getSessionContext?.() || { authenticated: false };
+  }
+
+  function withWriteLock(callback) {
+    return global.AnyenDB?.withWriteLock ? global.AnyenDB.withWriteLock(callback) : callback();
+  }
+
   function icon(name, extraClass) {
     const svg = ICONS[name] || '';
     const accessible = svg.replace('<svg ', '<svg aria-hidden="true" ');
     if (!extraClass) return accessible;
-    return accessible.replace(/class="[^"]*"/, () => `class="${AnyenDB.escapeHtml(extraClass)}"`);
+    return accessible.replace(/class="[^"]*"/, () => `class="${escapeHtml(extraClass)}"`);
   }
 
   function ensureToastContainer() {
@@ -59,7 +75,7 @@
         : 'bg-[#101c14]/95 text-[#88f9c0] border-[#88f9c0]/40';
 
     el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-medium flex items-start gap-2.5 backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${style}`;
-    el.innerHTML = `<span class="mt-0.5 shrink-0">${icon(isErr || isWarn ? 'alert' : 'check')}</span><span>${AnyenDB.escapeHtml(message)}</span>`;
+    el.innerHTML = `<span class="mt-0.5 shrink-0">${icon(isErr || isWarn ? 'alert' : 'check')}</span><span>${escapeHtml(message)}</span>`;
     while (box.children.length >= 4) box.firstElementChild.remove();
     box.appendChild(el);
     requestAnimationFrame(function () {
@@ -81,18 +97,19 @@
 
   function getInvoiceStatusBadge(status) {
     const label = status || 'Chờ xác nhận';
-    return `<span class="ay-badge ${statusClass(label)}">${AnyenDB.escapeHtml(label)}</span>`;
+    return `<span class="ay-badge ${statusClass(label)}">${escapeHtml(label)}</span>`;
   }
 
   function getTableStatusBadge(status) {
-    return `<span class="ay-badge ${statusClass(status)}">${AnyenDB.escapeHtml(status)}</span>`;
+    return `<span class="ay-badge ${statusClass(status)}">${escapeHtml(status)}</span>`;
   }
 
   function getRoleBadge(roleName) {
-    const g = AnyenDB.getRoleGroup(roleName);
-    if (g === 'ADMIN') return `<span class="ay-badge ay-badge-amber">${AnyenDB.escapeHtml(roleName)}</span>`;
-    if (g === 'CUSTOMER') return `<span class="ay-badge ay-badge-violet">${AnyenDB.escapeHtml(roleName)}</span>`;
-    return `<span class="ay-badge ay-badge-mint">${AnyenDB.escapeHtml(roleName)}</span>`;
+    const g = global.AnyenDB?.getRoleGroup?.(roleName) ||
+      (/quản lý|admin/i.test(String(roleName)) ? 'ADMIN' : /khách hàng|customer/i.test(String(roleName)) ? 'CUSTOMER' : 'STAFF');
+    if (g === 'ADMIN') return `<span class="ay-badge ay-badge-amber">${escapeHtml(roleName)}</span>`;
+    if (g === 'CUSTOMER') return `<span class="ay-badge ay-badge-violet">${escapeHtml(roleName)}</span>`;
+    return `<span class="ay-badge ay-badge-mint">${escapeHtml(roleName)}</span>`;
   }
 
   function renderDishVisual(dish, categoryName) {
@@ -100,7 +117,7 @@
     const rawImg = String(dish.hinh_anh || '').trim();
     const isRealUrl = /^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,|assets\/|\.\/)/i.test(rawImg);
     if (isRealUrl) {
-      return `<img data-dish-category="${AnyenDB.escapeHtml(categoryName || '')}" loading="lazy" decoding="async" src="${AnyenDB.escapeHtml(rawImg)}" alt="${AnyenDB.escapeHtml(dish.ten_mon)}" class="w-full h-full object-cover" />`;
+      return `<img data-dish-category="${escapeHtml(categoryName || '')}" loading="lazy" decoding="async" src="${escapeHtml(rawImg)}" alt="${escapeHtml(dish.ten_mon)}" class="w-full h-full object-cover" />`;
     }
 
     const cat = String(categoryName || '').toLowerCase();
@@ -133,7 +150,7 @@
   }, true);
 
   function renderTopNav(activePage) {
-    const ctx = AnyenDB.getSessionContext();
+    const ctx = sessionContext();
     const isStaff = ctx.authenticated && (ctx.roleGroup === 'STAFF' || ctx.roleGroup === 'ADMIN');
     const isAdminPage = activePage === 'admin';
 
@@ -172,7 +189,7 @@
         <div class="flex items-center gap-2">
           <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-xl bg-white/[0.04] border border-white/10">
             <span class="w-2 h-2 rounded-full bg-[#88f9c0]"></span>
-            <span class="text-xs font-medium text-[#f4efe5] max-w-[150px] truncate">${AnyenDB.escapeHtml(ctx.displayName)}</span>
+            <span class="text-xs font-medium text-[#f4efe5] max-w-[150px] truncate">${escapeHtml(ctx.displayName)}</span>
             ${getRoleBadge(ctx.roleName)}
           </div>
           <button type="button" id="ay-nav-logout"
@@ -216,13 +233,21 @@
   function bindTopNavEvents(onLogoutCallback) {
     const btn = document.getElementById('ay-nav-logout');
     if (btn) {
-      btn.addEventListener('click', function () {
-        AnyenDB.logout();
-        showToast('Đã đăng xuất khỏi tài khoản An Yên');
-        if (typeof onLogoutCallback === 'function') {
-          onLogoutCallback();
-        } else {
-          window.location.href = 'login.html';
+      btn.addEventListener('click', async function () {
+        try {
+          if (global.AnYenMemberApi?.getSessionContext?.().authenticated) {
+            await global.AnYenMemberApi.logout();
+          } else {
+            global.AnyenDB?.logout?.();
+          }
+          showToast('Đã đăng xuất khỏi tài khoản An Yên');
+          if (typeof onLogoutCallback === 'function') {
+            onLogoutCallback();
+          } else {
+            window.location.href = 'login.html';
+          }
+        } catch (error) {
+          showToast(error.message || 'Không thể đăng xuất khỏi tài khoản.', 'error');
         }
       });
     }
@@ -289,7 +314,7 @@
     };
     okBtn.onclick = function () {
       close();
-      if (typeof options.onConfirm === 'function') AnyenDB.withWriteLock(options.onConfirm);
+      if (typeof options.onConfirm === 'function') withWriteLock(options.onConfirm);
     };
 
     modal.classList.remove('hidden');

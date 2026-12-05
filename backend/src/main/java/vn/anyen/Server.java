@@ -5,10 +5,15 @@ import vn.anyen.controller.ReservationController;
 import vn.anyen.repository.PersistenceException;
 import vn.anyen.repository.ReservationRepository;
 import vn.anyen.repository.SqlServerReservationStore;
+import vn.anyen.repository.SqlServerMemberRepository;
+import vn.anyen.repository.SqlServerRestaurantRepository;
 import vn.anyen.security.SqlServerStaffAuthStore;
+import vn.anyen.service.MemberService;
 import vn.anyen.service.ReservationService;
+import vn.anyen.service.RestaurantAdminService;
 import java.net.InetSocketAddress;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -25,11 +30,16 @@ public final class Server {
         String key=System.getenv("ANYEN_STAFF_KEY");
         vn.anyen.repository.ReservationStore repository;
         SqlServerStaffAuthStore staffAuth=null;
+        MemberService memberService=null;
+        RestaurantAdminService restaurantAdminService=null;
         String databaseMode;
         if (databaseUrl != null && !databaseUrl.isBlank()) {
             database = SqlServerDatabase.connectFromEnvironment();
             repository = new SqlServerReservationStore(database.dataSource());
             staffAuth = new SqlServerStaffAuthStore(database.dataSource());
+            memberService = new MemberService(new SqlServerMemberRepository(database.dataSource()));
+            restaurantAdminService = new RestaurantAdminService(
+                new SqlServerRestaurantRepository(database.dataSource()));
             databaseMode = "sqlserver";
         } else if (requireDatabase) {
             throw new IllegalStateException("ANYEN_DB_URL, ANYEN_DB_USER and ANYEN_DB_PASSWORD are required.");
@@ -41,7 +51,10 @@ public final class Server {
         }
         SqlServerDatabase databaseForShutdown = database;
         java.util.function.BooleanSupplier ready = database == null ? () -> true : database::isHealthy;
-        server.createContext("/api/",new ReservationController(new ReservationService(repository),key,databaseMode,ready,staffAuth));
+        Set<String> allowedOrigins=allowedOrigins();
+        server.createContext("/api/",new ReservationController(
+            new ReservationService(repository),key,databaseMode,ready,staffAuth,memberService,
+            restaurantAdminService,allowedOrigins));
         var pages=Map.of("/","booking.html","/dat-ban.html","booking.html","/admin.html","staff.html",
             "/app.js","app.js","/style.css","style.css","/staff.js","staff.js","/booking.js","booking.js");
         var resources = new java.util.HashMap<String,byte[]>();
@@ -83,6 +96,14 @@ public final class Server {
         }));
         server.start();
         System.out.println("An Yen HTTP 127.0.0.1:"+server.getAddress().getPort());
+    }
+
+    private static Set<String> allowedOrigins() {
+        String configured=System.getenv("ANYEN_CORS_ORIGINS");
+        if (configured==null || configured.isBlank())
+            return Set.of("http://127.0.0.1:8080","http://localhost:8080");
+        return java.util.Arrays.stream(configured.split(","))
+            .map(String::trim).filter(origin -> !origin.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 }
 

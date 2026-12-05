@@ -2,6 +2,14 @@
 
 ## 05/12/2026
 
+- [Added] Chuyển `admin.html` khỏi AnyenDB sang Bearer SQL API: thực đơn/bàn/đơn, cập nhật món và tổng tiền, trạng thái, voucher, thanh toán/điểm, dashboard, khách hàng và quản lý nhân sự chỉ dành cho Quản lý.
+- [Added] CLI `tools/import-local-backup.ps1` hỗ trợ `--dry-run`/`--commit`, giải mã AES-256-GCM, đối soát số lượng/ID trùng, kiểm tra ràng buộc và rollback toàn bộ transaction khi lỗi.
+- [Changed] CI dùng SQL Server 2022 service trên Ubuntu và chạy bài SQL persistence/admin thay vì để test SQL bị skipped.
+- [Test] Thêm test xác nhận admin không tải AnyenDB; mở rộng SQL integration cho quyền Quản lý, đổi voucher và thanh toán hóa đơn 0 đồng (0 điểm).
+- [Added] `GET /api/tables/today` trả bảng điều phối tổng hợp theo ngày, không lộ thông tin liên hệ hoặc mã phiếu; trang chủ tải dữ liệu từ SQL API thay AnyenDB.
+- [Added] API đăng ký/đăng nhập hội viên, xem hồ sơ/điểm/ví voucher và thu hồi phiên Bearer; mật khẩu dùng PBKDF2-HMAC-SHA256, hash phiên lưu SQL, đăng ký tạo tài khoản/hồ sơ/điểm/phiên trong một transaction.
+- [Changed] `login.html` dùng SQL API thay AnyenDB, bỏ tài khoản mẫu lưu cục bộ; Bearer token được giới hạn trong `sessionStorage` theo tab. Flyway V5 thêm index truy vấn ví voucher.
+- [Test] Bổ sung kiểm tra HTTP cho bảng công khai và chế độ SQL bắt buộc, cùng kịch bản SQL integration cho đăng ký, đăng nhập, ví, session persistence/revoke. SQL integration cần database cô lập có cấu hình.
 - [Added] GitHub Actions CI cho build Java 21, kiểm thử frontend, backup/preflight và HTTP API trên Windows.
 - [Added] Flyway V4 thêm cột `HOA_DON.ma_cu` và unique filtered index để bảo toàn mã tra cứu cũ từ dữ liệu localStorage.
 - [Added] Công cụ sao lưu localStorage bằng AES-256-GCM, xác thực 11 bảng/ID/khóa ngoại và preflight tĩnh tương thích SQL; chưa kết nối DB đích hay nhập dữ liệu.

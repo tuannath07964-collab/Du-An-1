@@ -53,10 +53,7 @@
           </button>
         </form>
 
-        <div class="pt-3 border-t border-white/10 space-y-2.5">
-          <div class="text-xs text-[#98a59b] font-medium">Chọn nhanh tài khoản nhân sự mẫu:</div>
-          <div id="gate-demo-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-        </div>
+        <p id="gate-message" role="status" class="hidden text-xs text-amber-200"></p>
       </div>
     </div>
   </section>
@@ -155,7 +152,6 @@
           </div>
           <div class="flex items-center gap-2.5">
             <input id="cust-search" type="text" oninput="scheduleSearch(renderCustomersView)" placeholder="Tìm tên hoặc SĐT..." class="ay-input w-52 text-xs" />
-            <button type="button" onclick="openFriendlyCustomerModal(null)" class="ay-btn-primary px-4 py-2 text-xs">+ Thêm khách</button>
           </div>
         </div>
         <div id="customers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
@@ -211,13 +207,7 @@
         <div class="ay-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="ay-serif text-2xl text-[#f4d9a0]">Thực đơn &amp; Không gian bàn</h1>
-            <p class="text-xs text-[#98a59b] mt-0.5">Điều chỉnh danh mục món ăn, giá bán, tình trạng còn món và cấu hình khu vực/bàn.</p>
-          </div>
-          <div class="flex gap-2 flex-wrap">
-            <button type="button" onclick="openEntityModal('DANH_MUC', null)" class="ay-btn-ghost px-3.5 py-2 text-xs">+ Danh mục món</button>
-            <button type="button" onclick="openEntityModal('MON_AN', null)" class="ay-btn-primary px-3.5 py-2 text-xs">+ Thêm món ăn</button>
-            <button type="button" onclick="openEntityModal('KHU_VUC', null)" class="ay-btn-ghost px-3.5 py-2 text-xs">+ Khu vực</button>
-            <button type="button" onclick="openEntityModal('BAN', null)" class="ay-btn-gold px-3.5 py-2 text-xs">+ Thêm bàn</button>
+            <p class="text-xs text-[#98a59b] mt-0.5">Thực đơn và cấu hình khu vực/bàn được đọc trực tiếp từ SQL Server.</p>
           </div>
         </div>
 
@@ -232,21 +222,10 @@
         <div class="ay-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="ay-serif text-2xl text-[#f4d9a0]">Nhân sự &amp; Tài khoản truy cập</h1>
-            <p class="text-xs text-[#98a59b] mt-0.5">Xem hồ sơ nhân viên. Chủ quán xác nhận mỗi lần đổi thông tin, vai trò hoặc trạng thái tài khoản.</p>
+            <p class="text-xs text-[#98a59b] mt-0.5">Chỉ Quản lý được xem và cập nhật tài khoản nhân viên.</p>
           </div>
-          <div class="flex gap-2 flex-wrap">
-            <button type="button" onclick="openEntityModal('TAI_KHOAN', null)" class="ay-btn-gold px-3.5 py-2 text-xs">+ Tạo tài khoản</button>
-            <button type="button" onclick="openEntityModal('NHAN_VIEN', null)" class="ay-btn-primary px-3.5 py-2 text-xs">+ Thêm nhân viên</button>
-          </div>
+          <button type="button" onclick="openEmployeeForm()" class="ay-btn-primary px-3.5 py-2 text-xs">+ Thêm nhân viên</button>
         </div>
-
-        <form id="owner-setup" class="hidden ay-card rounded-2xl p-5 space-y-3">
-          <h2 class="ay-serif text-lg">Thiết lập mật khẩu xác nhận của chủ quán</h2>
-          <p class="text-xs">Thiết lập một lần trên trình duyệt dùng để trình diễn.</p>
-          <label class="block">Mật khẩu riêng (ít nhất 8 ký tự)<input class="ay-input" name="secret" type="password" autocomplete="new-password" minlength="8" required></label>
-          <label class="block">Nhập lại mật khẩu<input class="ay-input" name="repeat" type="password" autocomplete="new-password" minlength="8" required></label>
-          <button class="ay-btn-primary px-4 py-2">Lưu mật khẩu xác nhận</button>
-        </form>
         <div id="staff-members-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 
         <div class="ay-card rounded-2xl p-5 space-y-3">
@@ -255,6 +234,30 @@
           </div>
           <div id="accounts-table-wrap" class="overflow-x-auto"></div>
         </div>
+      </section>
+
+      <section id="employee-editor" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+        <form id="employee-form" class="ay-card-mint rounded-2xl w-full max-w-lg p-6 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h2 id="employee-form-title" class="ay-serif text-lg text-[#f4d9a0]">Thêm nhân viên</h2>
+            <button type="button" onclick="closeEmployeeForm()" class="ay-btn-ghost px-3 py-1.5">Đóng</button>
+          </div>
+          <label class="block">Họ tên<input name="name" required minlength="2" maxlength="150" class="ay-input"></label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block">Email đăng nhập<input name="email" type="email" required maxlength="254" class="ay-input"></label>
+            <label class="block">Số điện thoại<input name="phone" type="tel" maxlength="20" class="ay-input"></label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block">Chức vụ<input name="jobTitle" maxlength="150" class="ay-input"></label>
+            <label class="block">Vai trò<select name="role" class="ay-select"><option>Nhân viên</option><option>Quản lý</option></select></label>
+          </div>
+          <label class="block">Mật khẩu <span id="employee-password-help">(tối thiểu 12 ký tự)</span><input name="password" type="password" minlength="12" autocomplete="new-password" class="ay-input"></label>
+          <label id="employee-active-field" class="hidden items-center gap-2"><input name="active" type="checkbox" checked class="accent-[#88f9c0]"> Tài khoản đang hoạt động</label>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeEmployeeForm()" class="ay-btn-ghost px-4 py-2">Hủy</button>
+            <button type="submit" class="ay-btn-primary px-4 py-2">Lưu</button>
+          </div>
+        </form>
       </section>
 
       <!-- =================================================================== -->
@@ -340,46 +343,9 @@
     </div>
   </div>
 
-  <!-- ======================================================================= -->
-  <!-- MODAL CRUD DÙNG CHUNG CHO QUẢN LÝ (THỰC ĐƠN / BÀN / NHÂN SỰ / BẢNG)     -->
-  <!-- ======================================================================= -->
-  <div id="form-modal" class="fixed inset-0 z-[65] hidden bg-black/80 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
-    <div class="ay-card-mint rounded-2xl w-full max-w-xl overflow-hidden my-auto ay-animate-in">
-      <div class="px-6 py-4 bg-black/30 border-b border-white/10 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <span class="ay-seal ay-seal-sm">安</span>
-          <h2 id="form-modal-title" class="ay-serif text-base font-semibold text-[#f4d9a0]"></h2>
-        </div>
-        <button type="button" onclick="closeFormModal()" class="text-[#98a59b] hover:text-white px-2 py-1 cursor-pointer">✕</button>
-      </div>
-      <form id="record-form" onsubmit="handleEntityFormSubmit(event)" class="p-6 space-y-4 max-h-[72vh] overflow-y-auto text-xs"></form>
-      <div class="px-6 py-4 bg-black/30 border-t border-white/10 flex justify-end gap-2.5">
-        <button type="button" onclick="closeFormModal()" class="ay-btn-ghost px-4 py-2 text-xs">Hủy bỏ</button>
-        <button type="submit" form="record-form" class="ay-btn-primary px-5 py-2 text-xs">Lưu thông tin</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="frontend/src/js/core/formatters.js"></script>
-<script src="frontend/src/js/core/credentials.js"></script>
-<script src="frontend/src/js/data/schema.js"></script>
-<script src="frontend/src/js/data/seed.js"></script>
-<script src="frontend/src/js/data/auth.js"></script>
-<script src="frontend/src/js/data/vouchers.js"></script>
-<script src="frontend/src/js/data/tables.js"></script>
-<script src="frontend/src/js/data/reservations.js"></script>
-  <script src="frontend/src/js/data/storage.js"></script>
-  <script src="frontend/src/js/data/anyen-db.js"></script>
+  <script src="frontend/src/js/data/api-client.js"></script>
+  <script src="frontend/src/js/data/staff-api.js"></script>
   <script src="frontend/src/js/ui/anyen-ui.js"></script>
-  <script src="frontend/src/js/pages/admin/dashboard.js"></script>
-  <script src="frontend/src/js/pages/admin/floor-map.js"></script>
-<script src="frontend/src/js/pages/admin/orders.js"></script>
-<script src="frontend/src/js/pages/admin/invoice-drawer.js"></script>
-<script src="frontend/src/js/pages/admin/customers.js"></script>
-<script src="frontend/src/js/pages/admin/catalog.js"></script>
-<script src="frontend/src/js/pages/admin/staff.js"></script>
-<script src="frontend/src/js/pages/admin/new-booking.js"></script>
-<script src="frontend/src/js/pages/admin/entity-form.js"></script>
-<script src="frontend/src/js/pages/admin.js"></script>
+  <script src="frontend/src/js/pages/admin.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>An Yên — Đặt bàn trực tuyến & Thực đơn theo mùa</title>
+  <title>An Yên — Đặt bàn, tra cứu và hủy đơn</title>
   <link rel="stylesheet" href="assets/vendor/tailwind-3.4.17.css" />
 
 
@@ -29,7 +29,7 @@
           Chọn bàn đẹp. <span class="ay-note italic text-[#88f9c0]">Đặt trọn bữa lành.</span>
         </h1>
         <p class="text-xs sm:text-sm text-[#98a59b] leading-relaxed">
-          Chọn ngày giờ, vị trí bàn yêu thích và xem trước thực đơn theo mùa ngay trong 3 bước đơn giản.
+          Chọn ngày giờ, xem bàn còn phù hợp và gửi yêu cầu đặt chỗ trực tiếp qua hệ thống SQL.
         </p>
       </div>
 
@@ -37,11 +37,11 @@
       <div class="inline-flex p-1.5 rounded-2xl bg-black/40 border border-white/10 self-start lg:self-auto gap-1 flex-wrap">
         <button type="button" id="subtab-reserve" onclick="switchSubTab('reserve')"
                 class="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-[#88f9c0] text-[#0b140e]">
-          Đặt bàn &amp; Thực đơn
+          Đặt bàn
         </button>
         <button type="button" id="subtab-mine" onclick="switchSubTab('mine')"
                 class="px-4 py-2 rounded-xl text-xs font-medium transition cursor-pointer text-[#98a59b] hover:text-[#f4efe5]">
-          Lịch hẹn &amp; Điểm thưởng
+          Tra cứu &amp; Hủy đơn
         </button>
       </div>
     </div>
@@ -50,7 +50,7 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7 space-y-8">
 
     <!-- ===================================================================== -->
-    <!-- TAB 1: QUY TRÌNH ĐẶT BÀN 3 BƯỚC (THỰC ĐƠN TÍCH HỢP TẠI BƯỚC 3)        -->
+    <!-- TAB 1: ĐẶT BÀN QUA API SQL                                           -->
     <!-- ===================================================================== -->
     <div id="panel-reserve" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
@@ -63,7 +63,7 @@
               <span class="text-[10px] uppercase tracking-[0.2em] text-[#c8792c] font-semibold">Bước 01</span>
               <h2 class="ay-serif text-lg text-[#f4d9a0]">Thời gian &amp; Số lượng khách</h2>
             </div>
-            <a href="#step-menu" class="text-xs text-[#88f9c0] hover:underline">Xem thực đơn ở Bước 03 ↓</a>
+            <a href="#step-menu" class="text-xs text-[#88f9c0] hover:underline">Phạm vi tích hợp ↓</a>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -115,19 +115,14 @@
           <div id="booking-zones-list" class="space-y-4"></div>
         </section>
 
-        <!-- Step 3: Full Menu & Pre-order Integrated Right Here -->
+        <!-- Deferred until menu and voucher APIs are SQL-backed -->
         <section id="step-menu" class="ay-card rounded-2xl p-5 sm:p-6 space-y-4 scroll-mt-24">
-          <div class="preorder-heading">
-            <div>
-              <span class="text-[10px] uppercase tracking-[0.2em] text-[#c8792c] font-semibold">Bước 03 (Tùy chọn)</span>
-              <h2 class="ay-serif text-lg text-[#f4d9a0]">Thực đơn An Yên — Chọn món trước nếu muốn</h2>
-              <p class="text-xs text-[#98a59b] mt-0.5">Bạn có thể chọn trước món để bếp chuẩn bị hoặc bỏ qua bước này để gọi món trực tiếp tại bàn.</p>
-            </div>
-            <input id="preorder-search" type="text" oninput="renderPreorderDishes()" placeholder="Tìm tên món ăn..." class="ay-input text-xs" />
-          </div>
-
-          <div id="preorder-cat-pills" class="flex items-center gap-1.5 flex-wrap pt-1"></div>
-          <div id="preorder-dishes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+          <span class="text-[10px] uppercase tracking-[0.2em] text-[#c8792c] font-semibold">Thông tin</span>
+          <h2 class="ay-serif text-lg text-[#f4d9a0]">Đặt món và ưu đãi</h2>
+          <p class="text-xs text-[#98a59b] leading-relaxed">
+            Luồng đặt món trước, voucher và điểm hội viên chưa được chuyển sang API SQL nên tạm thời không khả dụng tại đây.
+            Đặt bàn và tra cứu/hủy được xử lý trực tiếp trên máy chủ SQL.
+          </p>
         </section>
       </div>
 
@@ -159,50 +154,15 @@
             </div>
           </div>
 
-          <!-- Pre-order Items Summary -->
-          <div class="border-t border-white/10 pt-4 space-y-2.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-[#f4d9a0]">Món đã chọn trước</span>
-              <button type="button" id="clear-cart" onclick="clearCart()" class="clear-cart">Xóa tất cả</button>
-            </div>
-            <div id="cart-items-list" class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs"></div>
-          </div>
-
-          <!-- Voucher & Payment -->
-          <div class="border-t border-white/10 pt-4 space-y-3">
-            <div>
-              <label for="res-voucher" class="block text-xs text-[#f4d9a0] mb-1 font-medium">Mã ưu đãi (nếu có)</label>
-              <select id="res-voucher" onchange="updateSummary()" class="ay-input"></select>
-              <div id="voucher-feedback" class="ay-note text-[11px] mt-1.5"></div>
-            </div>
-
-          </div>
-
-          <!-- Totals -->
-          <div class="rounded-xl bg-black/35 border border-white/10 p-3.5 space-y-1.5 text-xs">
-            <div class="flex justify-between text-[#98a59b]">
-              <span>Tạm tính món đặt trước</span>
-              <span id="sum-subtotal" class="text-[#f4efe5]">0 đ</span>
-            </div>
-            <div class="flex justify-between text-[#98a59b]">
-              <span>Ưu đãi giảm giá</span>
-              <span id="sum-discount" class="text-[#88f9c0]">0 đ</span>
-            </div>
-            <div class="flex justify-between items-center pt-2 border-t border-white/10 text-sm font-bold">
-              <span class="ay-note text-[#f4d9a0]">Dự kiến thanh toán</span>
-              <span id="sum-total" class="ay-note text-[#88f9c0] text-base">0 đ</span>
-            </div>
-          </div>
-
           <button type="submit" class="ay-btn-primary w-full py-3.5 text-sm">
-            Xác nhận đặt bàn ngay →
+            Xác nhận đặt bàn →
           </button>
         </form>
       </aside>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- TAB 2: LỊCH HẸN CỦA TÔI & HỘI VIÊN                                    -->
+    <!-- TAB 2: TRA CỨU VÀ HỦY LỊCH HẸN                                       -->
     <!-- ===================================================================== -->
     <div id="panel-mine" class="hidden space-y-6">
       <div id="mine-header-card" class="ay-card-mint rounded-2xl p-5 sm:p-6"></div>
@@ -245,24 +205,15 @@
     </div>
   </div>
 
-  <script src="frontend/src/js/core/formatters.js"></script>
-<script src="frontend/src/js/core/credentials.js"></script>
-<script src="frontend/src/js/data/schema.js"></script>
-<script src="frontend/src/js/data/seed.js"></script>
-<script src="frontend/src/js/data/auth.js"></script>
-<script src="frontend/src/js/data/vouchers.js"></script>
-<script src="frontend/src/js/data/tables.js"></script>
-<script src="frontend/src/js/data/reservations.js"></script>
-  <script src="frontend/src/js/data/storage.js"></script>
-  <script src="frontend/src/js/data/anyen-db.js"></script>
-<script src="frontend/src/js/ui/booking-receipt.js"></script>
+  <script src="frontend/src/js/data/api-client.js"></script>
+  <script src="frontend/src/js/data/booking-utils.js"></script>
+  <script src="frontend/src/js/data/booking-api.js"></script>
   <script src="frontend/src/js/ui/anyen-ui.js"></script>
   <script src="frontend/src/js/features/music-player/visualizer-core.js"></script>
 <script src="frontend/src/js/features/music-player/tag-reader.js"></script>
 <script src="frontend/src/js/features/music-player/idb-store.js"></script>
 <script src="frontend/src/js/features/music-player/player.js"></script>
   <script src="frontend/src/js/pages/booking/tables.js"></script>
-<script src="frontend/src/js/pages/booking/menu-cart.js"></script>
 <script src="frontend/src/js/pages/booking/my-bookings.js"></script>
 <script src="frontend/src/js/pages/booking.js"></script>
 </body>

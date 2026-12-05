@@ -67,7 +67,7 @@ async function connect(profile) {
 }
 
 // Set ANYEN_BROWSER to an installed Chromium-based executable on other platforms.
-test('four public entry points, admin workspace and local media on file and HTTP', {timeout:180000}, async t => {
+test('four public entry points, SQL-backed admin gate and local media on file and HTTP', {timeout:180000}, async t => {
   assert.ok(fs.existsSync(browserPath), 'Set ANYEN_BROWSER to an installed browser executable');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'anyen-ui-test-'));
   const server = http.createServer(serveFile);
@@ -99,8 +99,15 @@ test('four public entry points, admin workspace and local media on file and HTTP
         await t.test(new URL(base).protocol + ' ' + page, async pageTest => {
           const url = base + page;
           await send('Page.navigate',{url});
+          const dataLayerReady = page === 'dat-ban.html' || page === 'index.html'
+            ? '!!window.BookingApi && !window.AnyenDB'
+            : page === 'login.html' ? '!!window.AnYenMemberApi && !window.AnyenDB'
+              : '!!window.AnYenStaffApi && !window.AnyenDB';
           await until(() => evaluate('location.href === ' + JSON.stringify(url) +
-            ' && document.readyState === "complete" && !!window.AnyenDB'),page);
+            ' && document.readyState === "complete" && (' + dataLayerReady + ')' +
+            (page === 'admin.html'
+              ? ' && !document.getElementById("admin-auth-gate").classList.contains("hidden")'
+              : '')),page);
           assert.ok(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'));
           if (page === 'index.html') {
             await evaluate('document.getElementById("skip")?.click()');
@@ -196,41 +203,20 @@ test('four public entry points, admin workspace and local media on file and HTTP
           }
           if (page === 'dat-ban.html') {
             assert.ok(await evaluate(`(async () => {
+              if (!window.BookingApi || window.AnyenDB || window.BookingReceipt) return false;
               const date = document.getElementById('res-date');
               const time = document.getElementById('res-time');
               date.value = '';
               date.dispatchEvent(new Event('change'));
-              if (date.validity.valid || document.querySelector('#booking-zones-list button')) return false;
+              if (date.validity.valid) return false;
               time.selectedIndex = -1;
               date.value = '2099-07-15';
               date.dispatchEvent(new Event('change'));
-              if (!time.value || !document.querySelector('#booking-zones-list button')) return false;
-              const add = document.querySelector('[data-dish][data-delta="1"]');
-              if (!add) return false;
-              add.click();
-              if (document.getElementById('clear-cart').disabled) return false;
-              document.getElementById('clear-cart').click();
-              const phone = '0901111222';
-              document.getElementById('guest-phone').value = phone;
-              document.getElementById('guest-name').value = 'Khách kiểm thử';
-              document.querySelector('#reservation-form button[type="submit"]').click();
-              const modal = document.getElementById('booking-success-modal');
-              for (let i = 0; i < 100 && modal.classList.contains('hidden'); i++)
-                await new Promise(resolve => setTimeout(resolve, 50));
-              if (modal.classList.contains('hidden')) throw Error('Booking confirmation did not open');
-              const code = document.getElementById('success-booking-code').textContent;
-              modal.querySelector('.ay-btn-primary').click();
-              document.getElementById('lookup-code-input').value = code.toLowerCase().replaceAll('-','');
-              document.getElementById('lookup-phone-input').value = phone;
-              document.querySelector('.booking-lookup').requestSubmit();
-              const found = Boolean(document.getElementById('receipt-'+code)) && location.hash === '#mine';
-              switchSubTab('reserve');
-              return found && location.hash !== '#mine';
+              await new Promise(resolve => setTimeout(resolve, 100));
+              return date.validity.valid && !!time.value &&
+                !!document.querySelector('#reservation-form') &&
+                !document.querySelector('[data-dish],[data-voucher]');
             })()`));
-            await evaluate("document.getElementById('subtab-mine').click(); document.querySelector('#mine-header-card a[href*=login]').click()");
-            await until(() => evaluate("!!document.querySelector('[data-quick-login-id]')"), 'member login from appointments');
-            await evaluate("document.querySelector('[data-quick-login-id]').click()");
-            await until(() => evaluate("location.hash === '#mine' && !!document.querySelector('.member-overview')"), 'signed-in member appointments');
           }
           if (page === 'login.html') {
             assert.equal(await evaluate('typeof copyRegisteredSql'), 'undefined');
@@ -238,58 +224,10 @@ test('four public entry points, admin workspace and local media on file and HTTP
           }
           if (page === 'admin.html') {
             assert.ok(await evaluate(`(async () => {
-              const admin = AnyenDB.getDB().TAI_KHOAN.find(account => account.id === 1);
-              const login = await AnyenDB.login(admin.email,admin.mat_khau_ma_hoa);
-              if (!login.ok) return false;
-              bootWorkspace();
-              if (document.getElementById('admin-workspace').classList.contains('hidden')) return false;
-              switchWorkspaceView('orders');
-              document.querySelector('[data-order-filter="TODAY"]').click();
-              document.querySelector('[data-order-filter="ALL"]').click();
-              document.querySelector('[data-order-id]:not([data-status])').click();
-              if (document.getElementById('invoice-drawer').classList.contains('hidden')) return false;
-              closeInvoiceDrawer();
-              if (document.querySelector('#admin-only-tools,#view-advanced') || typeof copyRegisteredSql !== 'undefined') return false;
-              for (const view of ['map','customers','advanced']) {
-                switchWorkspaceView(view);
-                if (currentView !== 'dashboard') return false;
-              }
-              switchWorkspaceView('staff');
-              const setup = document.getElementById('owner-setup');
-              const secret = 'test-' + crypto.randomUUID();
-              setup.elements.secret.value = setup.elements.repeat.value = secret;
-              setup.requestSubmit();
-              for (let i=0; i<100 && !ownerCredential(); i++) await new Promise(r=>setTimeout(r,50));
-              if (!ownerCredential() || ownerCredential() === secret) return false;
-              const member = () => AnyenDB.getDB().TAI_KHOAN.find(row => row.id === 2);
-              for (const [password, active, expected] of [['incorrect',false,true],[secret,false,false],[secret,true,true]]) {
-                openEntityModal('TAI_KHOAN',2);
-                const form = document.getElementById('record-form');
-                if (Array.from(form.querySelectorAll('input,select')).some(field => !field.labels.length)) throw Error('Account form has an unlabeled field');
-                form.elements.dang_hoat_dong.checked = active;
-                form.elements.owner_secret.value = password;
-                await handleEntityFormSubmit({preventDefault(){},target:form});
-                if (member().dang_hoat_dong !== expected) return false;
-              }
-              const profile = () => AnyenDB.getDB().NHAN_VIEN.find(row => row.tai_khoan_id === 2);
-              const originalName = profile().ho_ten;
-              for (const [password,expected] of [['incorrect',originalName],[secret,'Nhân viên kiểm thử']]) {
-                openEntityModal('NHAN_VIEN',profile().id);
-                const form = document.getElementById('record-form');
-                form.elements.ho_ten.value = 'Nhân viên kiểm thử';
-                form.elements.owner_secret.value = password;
-                await handleEntityFormSubmit({preventDefault(){},target:form});
-                if (profile().ho_ten !== expected) return false;
-              }
-              const employee = member();
-              if (!(await AnyenDB.login(employee.email,employee.mat_khau_ma_hoa)).ok) return false;
-              bootWorkspace();
-              for (const view of ['staff','catalog','dashboard']) {
-                switchWorkspaceView(view);
-                if (currentView !== 'map') return false;
-              }
-              switchWorkspaceView('customers');
-              return currentView === 'customers' && !await verifyOwner(secret,employee.id);
+              return !!window.AnYenStaffApi && !window.AnyenDB &&
+                !!document.getElementById('gate-login-form') &&
+                !document.getElementById('admin-auth-gate').classList.contains('hidden') &&
+                document.getElementById('admin-workspace').classList.contains('hidden');
             })()`));
           }
         });

@@ -1,8 +1,7 @@
-    let selectedBanId = null;
-    let activePreorderCatId = 'ALL';
-    let cart = {};
+    let selectedTableCode = null;
     let phoneLookupQuery = '';
     let bookingCodeQuery = '';
+    let pendingReservationRequest = null;
 
     function switchSubTab(tab) {
       if (tab === 'mine' && location.hash !== '#mine') history.replaceState(null, '', '#mine');
@@ -35,69 +34,64 @@
       }
       if (tab === 'reserve') {
         renderZoneTables();
-        renderPreorderDishes();
-        updateSummary();
+        renderReservationSummary();
       }
     }
 
     function submitFullReservation(event) {
       event.preventDefault();
-      return AnyenDB.withWriteLock(() => {
-        const items = Object.keys(cart).map(function (id) {
-          return { mon_an_id: Number(id), so_luong: cart[id] };
-        });
+      const payload = {
+        date: document.getElementById('res-date').value,
+        time: document.getElementById('res-time').value,
+        guests: Number(document.getElementById('res-guests').value),
+        table: selectedTableCode || '',
+        name: document.getElementById('guest-name').value,
+        phone: document.getElementById('guest-phone').value,
+        note: document.getElementById('guest-note').value
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (!pendingReservationRequest || pendingReservationRequest.fingerprint !== fingerprint) {
+        pendingReservationRequest = {
+          fingerprint,
+          key: globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
+            ? globalThis.crypto.randomUUID()
+            : Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
+        };
+      }
 
-        const res = AnyenDB.createReservation({
-          ho_ten: document.getElementById('guest-name').value,
-          so_dien_thoai: document.getElementById('guest-phone').value,
-          ghi_chu: document.getElementById('guest-note').value,
-          ngay_dat: document.getElementById('res-date').value,
-          gio_den: document.getElementById('res-time').value,
-          so_nguoi: document.getElementById('res-guests').value,
-          ban_id: selectedBanId,
-          ma_voucher: document.getElementById('res-voucher').value,
-          items: items
-        });
+      const form = event.currentTarget;
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      BookingApi.create(payload, pendingReservationRequest.key).then(row => {
+        pendingReservationRequest = null;
+        bookingCodeQuery = row.receipt;
+        phoneLookupQuery = payload.phone;
+        currentBookingLookup = { ...row, name: payload.name };
 
-        if (!res.ok) {
-          AnyenUI.showToast(res.error, 'error');
-          return;
-        }
-
-        const ctx = AnyenDB.getSessionContext();
-        bookingCodeQuery = res.hoaDon.ma_dat_ban;
-        if (!ctx.khachHang) {
-          BookingReceipt.remember(res.hoaDon);
-          phoneLookupQuery = res.hoaDon.sdt_lien_he;
-        }
-
-        cart = {};
-        renderPreorderDishes();
-        renderZoneTables();
-        updateSummary();
-
-        const hd = res.hoaDon;
+        const [date, time] = row.arrival.split('T');
         document.getElementById('success-modal-body').innerHTML = `
           <div class="rounded-2xl bg-[#88f9c0]/10 border border-[#88f9c0]/30 p-4 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs text-[#88f9c0] font-semibold">Mã phiếu <strong id="success-booking-code">${AnyenDB.escapeHtml(hd.ma_dat_ban)}</strong></span>
-              ${AnyenUI.getInvoiceStatusBadge(hd.trang_thai)}
+              <span class="text-xs text-[#88f9c0] font-semibold">Mã phiếu <strong id="success-booking-code">${BookingUtils.escapeHtml(row.receipt)}</strong></span>
+              ${AnyenUI.getInvoiceStatusBadge('Chờ xác nhận')}
             </div>
-            <div class="ay-serif text-xl text-[#f4efe5]">${AnyenDB.escapeHtml(hd.ten_lien_he)} · Bàn ${AnyenDB.escapeHtml(res.ban.so_ban)}</div>
+            <div class="ay-serif text-xl text-[#f4efe5]">${BookingUtils.escapeHtml(payload.name)} · Bàn ${BookingUtils.escapeHtml(row.table)}</div>
             <div class="text-xs text-[#c4cec6]">
-              Thời gian: <strong>${AnyenDB.escapeHtml(hd.ngay_dat)}</strong> lúc <strong>${AnyenDB.escapeHtml(hd.gio_den.slice(0, 5))}</strong> · ${hd.so_nguoi} khách
+              Thời gian: <strong>${BookingUtils.escapeHtml(date)}</strong> lúc <strong>${BookingUtils.escapeHtml(time.slice(0, 5))}</strong> · ${row.guests} khách
             </div>
-            ${hd.tong_thanh_toan > 0 ? `<div class="text-xs text-[#f4d9a0] pt-1">Tạm tính món đặt trước: ${AnyenDB.formatCurrency(hd.tong_thanh_toan)}</div>` : ''}
           </div>
           <p class="text-xs text-[#98a59b] leading-relaxed">
-            Lưu mã phiếu để tra lại lịch hẹn bằng số điện thoại đã đặt bàn.
-          </p>
-        `;
-
+            Hãy lưu mã phiếu. Mã và số điện thoại không được lưu trong trình duyệt; cần nhập lại để tra cứu.
+          </p>`;
         const modal = document.getElementById('booking-success-modal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
-        AnyenUI.showToast(`Đặt bàn #${hd.id} thành công!`);
+        AnyenUI.showToast('Đặt bàn thành công.');
+        switchSubTab('mine');
+      }).catch(error => {
+        AnyenUI.showToast(error.message, 'error');
+      }).finally(() => {
+        submit.disabled = false;
       });
     }
 
@@ -124,53 +118,24 @@
       }
     }
 
-  window.addEventListener('storage', e => {
-    if (e.key === AnyenDB.STORAGE_KEY || e.key === null) {
-      const fields = ['lookup-code-input', 'lookup-phone-input'].map(id => [id, document.getElementById(id)?.value]);
-      handleSlotChange(); renderPreorderDishes(); renderMyBookings();
-      for (const [id,value] of fields) if (value !== undefined && document.getElementById(id)) document.getElementById(id).value = value;
-    }
-  });
-  window.addEventListener('pageshow', e => { if (e.persisted) handleSlotChange(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) handleSlotChange(); });
     (function init() {
       const params = new URLSearchParams(window.location.search);
       bookingCodeQuery = (params.get('code') || '').trim();
-      const phoneParam = bookingCodeQuery ? BookingReceipt.phone(bookingCodeQuery) : '';
       const zoneParam = params.get('zone');
 
       document.getElementById('ay-top-nav').innerHTML = AnyenUI.renderTopNav(window.location.hash === '#mine' ? 'mine' : 'booking');
       AnyenUI.bindTopNavEvents(function () { window.location.reload(); });
 
-      document.getElementById('res-date').value = AnyenDB.formatDate(new Date());
+      document.getElementById('res-date').value = BookingUtils.formatDate(new Date());
       refreshTimeOptions();
 
-      const ctx = AnyenDB.getSessionContext();
-      if (ctx.khachHang) {
-        document.getElementById('guest-name').value = ctx.khachHang.ho_ten || '';
-        document.getElementById('guest-phone').value = ctx.khachHang.so_dien_thoai || '';
-      } else if (phoneParam) {
-        phoneLookupQuery = phoneParam;
-        document.getElementById('guest-phone').value = phoneParam;
-      }
-
       if (zoneParam) {
-        const slot = getSelectedSlot();
-        const zoneTables = AnyenDB.getBookableTables().filter(function (b) {
-          return Number(b.khu_vuc_id) === Number(zoneParam) &&
-            Number(b.suc_chua) >= slot.guests &&
-            AnyenDB.isTableFree(b.id, slot.ngayDat, slot.gioDen);
-        }).sort(function (a, b) {
-          return Number(a.suc_chua) - Number(b.suc_chua) || Number(a.id) - Number(b.id);
-        });
-        if (zoneTables.length > 0) {
-          selectedBanId = Number(zoneTables[0].id);
-        }
+        setPreferredBookingZone(zoneParam);
       }
 
-      renderZoneTables();
-      renderPreorderCategories();
-      renderPreorderDishes();
-      updateSummary();
+      handleSlotChange();
+      renderReservationSummary();
 
       window.addEventListener('hashchange', applyHashRoute);
       if (window.location.hash === '#mine' || window.location.hash === '#menu') {

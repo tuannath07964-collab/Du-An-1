@@ -1,88 +1,113 @@
-(function(){
-  if (typeof AnyenDB === 'undefined') return;
+(function () {
+  'use strict';
+
   const dateEl = document.getElementById('date');
   const timeEl = document.getElementById('time');
   const peopleEl = document.getElementById('people');
+  const nameEl = document.getElementById('name');
   const phoneEl = document.getElementById('phone');
   const formEl = document.getElementById('bookform');
   const resultEl = document.getElementById('result');
-  if (dateEl && !dateEl.value) dateEl.value = AnyenDB.formatDate(new Date());
+  let pendingRequest = null;
+  if (dateEl && !dateEl.value) dateEl.value = BookingUtils.formatDate(new Date());
 
-  function hydrateOpsPreview() {
-    const store = AnyenDB.getDB();
-    const today = AnyenDB.formatDate(new Date());
-    const invoices = store.HOA_DON || [];
-    const tables = store.BAN || [];
-    const todayInv = invoices.filter(h => h.ngay_dat === today && h.trang_thai !== 'Đã hủy');
-    const pending = todayInv.filter(h => h.trang_thai === 'Chờ xác nhận').length;
-    const busy = new Set(todayInv.filter(h => h.trang_thai === 'Đang phục vụ').map(h => Number(h.ban_id))).size;
-    const totalGuests = todayInv.reduce((s, h) => s + (Number(h.so_nguoi) || 0), 0);
+  const statusLabels = {
+    free: 'Còn bàn',
+    pending: 'Chờ xác nhận',
+    confirmed: 'Đã xác nhận',
+    serving: 'Đang phục vụ',
+    maintenance: 'Bảo trì',
+    unavailable: 'Ngừng phục vụ'
+  };
 
-    const tc = document.getElementById('opsTodayCount');
-    const pc = document.getElementById('opsPendingCount');
-    const bc = document.getElementById('opsBusyCount');
-    const cp = document.getElementById('opsCapacityPct');
-    const gc = document.getElementById('opsGuestCount');
-    const ms = document.getElementById('opsMapSummary');
-    if (tc) tc.textContent = String(todayInv.length).padStart(2, '0');
-    if (pc) pc.textContent = `${pending} chờ xác nhận`;
-    if (bc) bc.textContent = `${String(busy).padStart(2, '0')} / ${tables.length}`;
-    if (cp) cp.textContent = `${tables.length ? Math.round((busy / tables.length) * 100) : 0}% công suất`;
-    if (gc) gc.textContent = String(totalGuests);
-    if (ms) ms.textContent = `${(store.KHU_VUC || []).length} khu vực · ${tables.length} bàn`;
+  function idempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
+      value => value.toString(16).padStart(2, '0')).join('');
+  }
 
-    const rowsEl = document.getElementById('opsPreviewRows');
-    if (rowsEl) {
-      const recent = todayInv.slice().sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 4);
-      rowsEl.innerHTML = '<div class="row head"><span>Bàn</span><span>Giờ đến</span><span>Khách</span><span>Trạng thái</span></div>' +
-        (recent.length ? recent.map(h => {
+  function tableTone(status) {
+    if (status === 'pending') return 'pending';
+    if (status === 'confirmed' || status === 'serving') return 'busy';
+    if (status === 'maintenance' || status === 'unavailable') return 'maint';
+    return 'free';
+  }
 
-          const tb = (store.BAN || []).find(b => Number(b.id) === Number(h.ban_id));
-          const badgeClass = h.trang_thai === 'Chờ xác nhận' ? 'pending' : ['Đã xác nhận','Đang phục vụ'].includes(h.trang_thai) ? 'busy' : '';
-          return `<div class="row"><span>${AnyenDB.escapeHtml(tb ? tb.so_ban : '?')}</span><span>${AnyenDB.escapeHtml(String(h.gio_den).slice(0, 5))}</span><span>${String(h.so_nguoi).padStart(2, '0')}</span><span class="badge ${badgeClass}">${AnyenDB.escapeHtml(h.trang_thai)}</span></div>`;
-        }).join('') : '<div class="row"><span style="grid-column:1/-1;color:var(--muted)">Chưa có lịch hẹn nào trong hôm nay.</span></div>');
-    }
+  function showUnavailable(message) {
+    document.getElementById('opsTodayCount').textContent = '—';
+    document.getElementById('opsPendingCount').textContent = 'Chưa kết nối';
+    document.getElementById('opsBusyCount').textContent = '—';
+    document.getElementById('opsCapacityPct').textContent = '—';
+    document.getElementById('opsGuestCount').textContent = '—';
+    document.getElementById('opsMapSummary').textContent = 'SQL chưa sẵn sàng';
+    document.getElementById('opsPreviewRows').innerHTML =
+      `<div class="row"><span style="grid-column:1/-1;color:var(--muted)">${BookingUtils.escapeHtml(message)}</span></div>`;
+    document.getElementById('opsPreviewFloor').replaceChildren();
+  }
 
-    const floorEl = document.getElementById('opsPreviewFloor');
-    if (floorEl) {
-      const occupied = AnyenDB.slotInvoices(today);
-      floorEl.innerHTML = tables.map(t => {
-        const state = AnyenDB.tableMapState(t, today, null, occupied);
-        return `<div class="table" data-table-tone="${state.tone}">Bàn ${AnyenDB.escapeHtml(t.so_ban)} · ${state.label}</div>`;
-      }).join('');
+  async function hydrateOpsPreview() {
+    try {
+      const board = await BookingApi.todayBoard();
+      const summary = board.summary;
+      const tables = board.tables;
+      document.getElementById('opsTodayCount').textContent = String(summary.reservations).padStart(2, '0');
+      document.getElementById('opsPendingCount').textContent = `${summary.pending} chờ xác nhận`;
+      document.getElementById('opsBusyCount').textContent = `${String(summary.busy).padStart(2, '0')} / ${tables.length}`;
+      document.getElementById('opsCapacityPct').textContent =
+        `${tables.length ? Math.round((summary.busy / tables.length) * 100) : 0}% bàn đang phục vụ`;
+      document.getElementById('opsGuestCount').textContent = String(summary.guests);
+      document.getElementById('opsMapSummary').textContent = `${board.date} · ${tables.length} bàn`;
+
+      const rows = document.getElementById('opsPreviewRows');
+      rows.innerHTML = '<div class="row head"><span>Bàn</span><span>Trạng thái</span><span>Lượt đặt</span><span>Khách</span></div>' +
+        (tables.length ? tables.map(table =>
+          `<div class="row"><span>${BookingUtils.escapeHtml(table.code)}</span>` +
+          `<span class="badge ${tableTone(table.status)}">${statusLabels[table.status] || 'Không rõ'}</span>` +
+          `<span>${table.reservations}</span><span>${table.guests}</span></div>`
+        ).join('') : '<div class="row"><span style="grid-column:1/-1;color:var(--muted)">Chưa có bàn trong hệ thống.</span></div>');
+
+      document.getElementById('opsPreviewFloor').innerHTML = tables.map(table =>
+        `<div class="table" data-table-tone="${tableTone(table.status)}">Bàn ${BookingUtils.escapeHtml(table.code)} · ${statusLabels[table.status] || 'Không rõ'}</div>`
+      ).join('');
+    } catch (error) {
+      showUnavailable(error.message);
     }
   }
 
   if (formEl) {
-    formEl.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      const submittedPhone = phoneEl ? phoneEl.value.trim() : '';
-      const res = await AnyenDB.withWriteLock(() => AnyenDB.createReservation({
-        ngay_dat: dateEl ? dateEl.value : AnyenDB.formatDate(new Date()),
-        gio_den: timeEl ? timeEl.value : '18:30',
-        so_nguoi: peopleEl ? peopleEl.value : 4,
-        so_dien_thoai: submittedPhone,
-        ghi_chu: 'Đặt nhanh từ trang chủ index.html'
-      }));
-      if (!res.ok) {
-        if (resultEl) resultEl.textContent = res.error;
-        return;
+    formEl.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const payload = {
+        date: dateEl.value,
+        time: timeEl.value,
+        guests: Number(peopleEl.value),
+        name: nameEl.value.trim(),
+        phone: phoneEl.value.trim(),
+        note: 'Đặt nhanh từ trang chủ'
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (!pendingRequest || pendingRequest.fingerprint !== fingerprint) {
+        pendingRequest = { fingerprint, key: idempotencyKey() };
       }
-      if (resultEl) {
-        const code = res.hoaDon.ma_dat_ban;
-        BookingReceipt.remember(res.hoaDon);
-        const mineHref = 'dat-ban.html?code=' + encodeURIComponent(code) + '#mine';
-        resultEl.innerHTML = `Đã gửi yêu cầu giữ chỗ (Bàn <strong>${AnyenDB.escapeHtml(res.ban.so_ban)}</strong> · ${res.hoaDon.ngay_dat} ${String(res.hoaDon.gio_den).slice(0, 5)}). <a href="${mineHref}" style="text-decoration:underline;font-weight:700;margin-left:6px;">Xem đơn vừa đặt ↗</a>`;
+
+      const submit = formEl.querySelector('[type="submit"]');
+      submit.disabled = true;
+      try {
+        const row = await BookingApi.create(payload, pendingRequest.key);
+        pendingRequest = null;
+        const [date, time] = row.arrival.split('T');
+        const mineHref = 'dat-ban.html?code=' + encodeURIComponent(row.receipt) + '#mine';
+        resultEl.innerHTML = `Đã gửi yêu cầu giữ chỗ (Bàn <strong>${BookingUtils.escapeHtml(row.table)}</strong> · ${BookingUtils.escapeHtml(date)} ${BookingUtils.escapeHtml(time.slice(0, 5))}). <a href="${mineHref}" style="text-decoration:underline;font-weight:700;margin-left:6px;">Xem đơn vừa đặt ↗</a>`;
+        nameEl.value = '';
+        phoneEl.value = '';
+        await hydrateOpsPreview();
+      } catch (error) {
+        resultEl.textContent = error.message;
+      } finally {
+        submit.disabled = false;
       }
-      if (phoneEl) phoneEl.value = '';
-      hydrateOpsPreview();
     });
   }
 
-  // Trang chủ không hiển thị link Cổng Quản lý nội bộ
-  window.addEventListener('storage', e => {
-    if (e.key === AnyenDB.STORAGE_KEY || e.key === null) hydrateOpsPreview();
-  });
-  window.addEventListener('pageshow', e => { if (e.persisted) hydrateOpsPreview(); });
   hydrateOpsPreview();
 })();

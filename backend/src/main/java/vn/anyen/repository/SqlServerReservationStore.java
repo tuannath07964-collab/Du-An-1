@@ -1,6 +1,8 @@
 package vn.anyen.repository;
 
 import vn.anyen.model.Reservation;
+import vn.anyen.model.DiningTable;
+import vn.anyen.model.TodayBoard;
 import javax.sql.DataSource;
 import java.sql.*;
 import java.time.Duration;
@@ -14,6 +16,72 @@ public final class SqlServerReservationStore implements ReservationStore {
 
     public SqlServerReservationStore(DataSource dataSource) {
         this.dataSource = Objects.requireNonNull(dataSource);
+    }
+
+    @Override
+    public List<DiningTable> tables() {
+        String sql = "SELECT b.so_ban,b.suc_chua,kv.ten_khu_vuc,kv.id AS khu_vuc_id FROM dbo.BAN b " +
+            "JOIN dbo.KHU_VUC kv ON kv.id=b.khu_vuc_id " +
+            "WHERE b.trang_thai<>N'Bảo trì' AND kv.con_phuc_vu=1 ORDER BY kv.id,b.so_ban";
+        try (Connection connection=dataSource.getConnection();
+             PreparedStatement statement=connection.prepareStatement(sql);
+             ResultSet rows=statement.executeQuery()) {
+            List<DiningTable> result=new ArrayList<>();
+            while(rows.next()) result.add(new DiningTable(
+                rows.getString("so_ban"),rows.getString("ten_khu_vuc"),rows.getInt("suc_chua"),
+                rows.getInt("khu_vuc_id")));
+            return List.copyOf(result);
+        } catch (SQLException error) {
+            throw persistenceFailure(error);
+        }
+    }
+
+    @Override
+    public TodayBoard todayBoard(LocalDate date) {
+        String sql="SELECT b.so_ban,b.suc_chua,b.trang_thai,kv.ten_khu_vuc,kv.con_phuc_vu," +
+            "COUNT(h.id) AS reservation_count," +
+            "COALESCE(SUM(h.so_nguoi),0) AS guest_count," +
+            "COALESCE(SUM(CASE WHEN h.trang_thai=N'Chờ xác nhận' THEN 1 ELSE 0 END),0) AS pending_count," +
+            "MAX(CASE h.trang_thai WHEN N'Đang phục vụ' THEN 3 WHEN N'Đã xác nhận' THEN 2 " +
+            "WHEN N'Chờ xác nhận' THEN 1 ELSE 0 END) AS status_priority," +
+            "MAX(CASE WHEN h.trang_thai=N'Đang phục vụ' THEN 1 ELSE 0 END) AS serving " +
+            "FROM dbo.BAN b JOIN dbo.KHU_VUC kv ON kv.id=b.khu_vuc_id " +
+            "LEFT JOIN dbo.HOA_DON h ON h.ban_id=b.id AND h.ngay_dat=? AND h.trang_thai<>N'Đã hủy' " +
+            "GROUP BY b.id,b.so_ban,b.suc_chua,b.trang_thai,kv.id,kv.ten_khu_vuc,kv.con_phuc_vu " +
+            "ORDER BY kv.id,b.so_ban";
+        int reservations=0;
+        int pending=0;
+        int guests=0;
+        int busy=0;
+        List<TodayBoard.TableSummary> tables=new ArrayList<>();
+        try (Connection connection=dataSource.getConnection();
+             PreparedStatement statement=connection.prepareStatement(sql)) {
+            statement.setDate(1,java.sql.Date.valueOf(date));
+            try (ResultSet rows=statement.executeQuery()) {
+                while (rows.next()) {
+                    int tableReservations=rows.getInt("reservation_count");
+                    int tableGuests=rows.getInt("guest_count");
+                    int tablePending=rows.getInt("pending_count");
+                    boolean serving=rows.getBoolean("serving");
+                    int priority=rows.getInt("status_priority");
+                    String tableStatus=rows.getString("trang_thai");
+                    String status=tableStatus.equals("Bảo trì") ? "maintenance" :
+                        !rows.getBoolean("con_phuc_vu") ? "unavailable" :
+                        serving ? "serving" : priority==2 ? "confirmed" :
+                        priority==1 ? "pending" : "free";
+                    tables.add(new TodayBoard.TableSummary(rows.getString("so_ban"),
+                        rows.getString("ten_khu_vuc"),rows.getInt("suc_chua"),status,
+                        tableReservations,tableGuests));
+                    reservations+=tableReservations;
+                    pending+=tablePending;
+                    guests+=tableGuests;
+                    if (priority>=2) busy++;
+                }
+            }
+            return new TodayBoard(date,reservations,pending,busy,guests,tables);
+        } catch (SQLException error) {
+            throw persistenceFailure(error);
+        }
     }
 
     @Override
@@ -111,10 +179,11 @@ public final class SqlServerReservationStore implements ReservationStore {
             connection.setAutoCommit(false);
             try {
                 Reservation row = find(connection, receipt, true);
-                if (row == null || row.confirmed()) {
+                if (row == null || row.confirmed() || row.cancelled()) {
                     connection.commit();
                     return row;
                 }
+
                 try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE dbo.HOA_DON SET trang_thai=N'Đã xác nhận',ngay_xac_nhan=SYSUTCDATETIME()," +
                     "ngay_cap_nhat=SYSUTCDATETIME() WHERE ma_dat_ban=? AND trang_thai=N'Chờ xác nhận'")) {
@@ -140,9 +209,55 @@ public final class SqlServerReservationStore implements ReservationStore {
         }
     }
 
+    @Override
+    public Reservation cancel(UUID receipt, String normalizedPhone) {
+        try (Connection connection=dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                Reservation row=find(connection,receipt,true);
+                if (row==null || !constantTimeEquals(row.phone(),normalizedPhone)) {
+                    connection.commit();
+                    return null;
+                }
+                if (row.cancelled()) {
+                    connection.commit();
+                    return row;
+                }
+                if (row.confirmed()) throw new IllegalStateException("Chỉ có thể hủy đơn đang chờ xác nhận.");
+                try (PreparedStatement update=connection.prepareStatement(
+                    "UPDATE dbo.HOA_DON SET trang_thai=N'Đã hủy',ngay_cap_nhat=SYSUTCDATETIME() " +
+                    "WHERE ma_dat_ban=? AND trang_thai=N'Chờ xác nhận'")) {
+                    update.setString(1,receipt.toString());
+                    if (update.executeUpdate()!=1) {
+                        Reservation latest=find(connection,receipt,false);
+                        if (latest==null || !latest.cancelled())
+                            throw new IllegalStateException("Đơn đặt bàn đã thay đổi; vui lòng tải lại.");
+                    } else {
+                        try (PreparedStatement history=connection.prepareStatement(
+                            "INSERT dbo.LICH_SU_HOA_DON(hoa_don_id,nguoi_thuc_hien_id,trang_thai_cu,trang_thai_moi) " +
+                            "SELECT id,NULL,N'Chờ xác nhận',N'Đã hủy' FROM dbo.HOA_DON WHERE ma_dat_ban=?")) {
+                            history.setString(1,receipt.toString());
+                            history.executeUpdate();
+                        }
+                    }
+                }
+                Reservation cancelled=find(connection,receipt,false);
+                connection.commit();
+                return cancelled;
+            } catch (SQLException | RuntimeException error) {
+                rollback(connection,error);
+                throw error;
+            }
+        } catch (SQLException error) {
+            throw persistenceFailure(error);
+        }
+    }
+
     private int tableId(Connection connection, String code) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-            "SELECT id FROM dbo.BAN WITH (UPDLOCK,HOLDLOCK) WHERE so_ban=? AND trang_thai<>N'Bảo trì'")) {
+            "SELECT b.id FROM dbo.BAN b WITH (UPDLOCK,HOLDLOCK) " +
+            "JOIN dbo.KHU_VUC kv ON kv.id=b.khu_vuc_id " +
+            "WHERE b.so_ban=? AND b.trang_thai<>N'Bảo trì' AND kv.con_phuc_vu=1")) {
             statement.setString(1, code);
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) throw new IllegalStateException("Bàn không còn khả dụng.");
@@ -191,7 +306,7 @@ public final class SqlServerReservationStore implements ReservationStore {
     private static long insertInvoice(Connection connection, int tableId, int customerId,
                                       Reservation reservation) throws SQLException {
         String sql = "INSERT dbo.HOA_DON(khach_hang_id,ban_id,ma_dat_ban,ten_lien_he,sdt_lien_he," +
-            "ngay_dat,gio_den,so_nguoi,trang_thai) VALUES(?,?,?,?,?,?,?,?,N'Chờ xác nhận')";
+            "ngay_dat,gio_den,so_nguoi,ghi_chu,trang_thai) VALUES(?,?,?,?,?,?,?,?,?,N'Chờ xác nhận')";
         try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setInt(1, customerId);
             statement.setInt(2, tableId);
@@ -201,6 +316,7 @@ public final class SqlServerReservationStore implements ReservationStore {
             statement.setDate(6, java.sql.Date.valueOf(reservation.arrival().toLocalDate()));
             statement.setTime(7, Time.valueOf(reservation.arrival().toLocalTime()));
             statement.setInt(8, reservation.guests());
+            statement.setString(9, reservation.note());
             statement.executeUpdate();
             try (ResultSet key = statement.getGeneratedKeys()) {
                 if (!key.next()) throw new SQLException("Reservation insert did not return an ID.");
@@ -230,7 +346,7 @@ public final class SqlServerReservationStore implements ReservationStore {
 
     private static String selectReservations(boolean lock) {
         return "SELECT h.ma_dat_ban,b.so_ban,h.ngay_dat,h.gio_den,h.so_nguoi,h.ten_lien_he," +
-            "h.sdt_lien_he,h.trang_thai FROM dbo.HOA_DON h " +
+            "h.sdt_lien_he,h.trang_thai,h.ghi_chu FROM dbo.HOA_DON h " +
             (lock ? "WITH (UPDLOCK,HOLDLOCK) " : "") + "JOIN dbo.BAN b ON b.id=h.ban_id";
     }
 
@@ -238,9 +354,17 @@ public final class SqlServerReservationStore implements ReservationStore {
         UUID receipt = UUID.fromString(row.getString("ma_dat_ban"));
         LocalDate date = row.getDate("ngay_dat").toLocalDate();
         LocalDateTime arrival = date.atTime(row.getTime("gio_den").toLocalTime());
+        String status=row.getString("trang_thai");
         return new Reservation(receipt, row.getString("so_ban"), arrival, row.getInt("so_nguoi"),
             row.getString("ten_lien_he"), row.getString("sdt_lien_he"),
-            !row.getString("trang_thai").equals("Chờ xác nhận"));
+            !status.equals("Chờ xác nhận") && !status.equals("Đã hủy"),
+            status.equals("Đã hủy"), Objects.toString(row.getString("ghi_chu"),""));
+    }
+
+    private static boolean constantTimeEquals(String left,String right) {
+        return java.security.MessageDigest.isEqual(
+            left.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            right.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static void rollback(Connection connection, Throwable original) {

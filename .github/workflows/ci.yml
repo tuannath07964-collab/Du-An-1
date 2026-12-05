@@ -10,8 +10,22 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: windows-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: "AnYen-CI-only-2026!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'AnYen-CI-only-2026!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +42,17 @@ jobs:
       - name: Build backend
         run: mvn -B -f backend/pom.xml clean package
 
+      - name: Create SQL integration database
+        run: |
+          container_id="$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest -q | head -n 1)"
+          test -n "$container_id"
+          docker exec "$container_id" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'AnYen-CI-only-2026!' -C \
+            -Q "IF DB_ID(N'anyen_ci') IS NULL CREATE DATABASE anyen_ci"
+
+      - name: Test admin uses SQL API
+        run: node --test tests/admin-sql-api.cjs
+
       - name: Test frontend data layer
         run: node --test tests/check-reservations.cjs
 
@@ -36,3 +61,11 @@ jobs:
 
       - name: Test backend HTTP API
         run: node --test --test-force-exit tests/backend-reservations.cjs
+
+      - name: Test SQL Server persistence and admin workflows
+        env:
+          ANYEN_DB_URL: "jdbc:sqlserver://localhost:1433;databaseName=anyen_ci;encrypt=true;trustServerCertificate=true"
+          ANYEN_DB_USER: sa
+          ANYEN_DB_PASSWORD: "AnYen-CI-only-2026!"
+          ANYEN_REQUIRE_DATABASE: "true"
+        run: node --test tests/sqlserver-persistence.cjs

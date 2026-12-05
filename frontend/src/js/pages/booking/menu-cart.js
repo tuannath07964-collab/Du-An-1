@@ -99,22 +99,18 @@
       const date = slot.ngayDat;
       const time = document.getElementById('res-time').value;
       const guests = slot.guests;
-      const tables = AnyenDB.getVisibleRowsForTable('BAN');
-      const zones = AnyenDB.getVisibleRowsForTable('KHU_VUC');
       const dishes = AnyenDB.getVisibleRowsForTable('MON_AN');
-      const tb = tables.find(function (b) { return Number(b.id) === Number(selectedBanId); });
-      const zone = tb ? zones.find(function (z) { return Number(z.id) === Number(tb.khu_vuc_id); }) : null;
-      const state = tb && AnyenDB.tableMapState(tb, slot.ngayDat, slot.gioDen);
+      const tb = getSelectedBookingTable();
 
       document.getElementById('selected-table-box').innerHTML = tb
         ? `
           <div class="flex items-center justify-between">
-            <span class="text-[#88f9c0] font-semibold">Bàn ${AnyenDB.escapeHtml(tb.so_ban)} · ${tb.suc_chua} chỗ</span>
-            <span class="table-status" data-table-tone="${state.tone}">${state.label}</span>
+            <span class="text-[#88f9c0] font-semibold">Bàn ${AnyenDB.escapeHtml(tb.code)} · ${tb.capacity} chỗ</span>
+            <span class="table-status">${tb.status === 'free' ? 'Còn bàn' : tb.status === 'pending' ? 'Chờ xác nhận' : 'Đã xác nhận'}</span>
           </div>
-          <div class="text-[#98a59b]">${zone ? AnyenDB.escapeHtml(zone.ten_khu_vuc) : ''}</div>
+          <div class="text-[#98a59b]">${AnyenDB.escapeHtml(tb.zone)}</div>
           <div class="text-[#f4d9a0]">${AnyenDB.escapeHtml(date)} lúc ${AnyenDB.escapeHtml(time)} · ${guests} khách</div>
-          ${Number(tb.suc_chua) < Number(guests) ? `<div class="ay-note text-[11px] text-amber-300 pt-1">Lưu ý: Sức chứa bàn (${tb.suc_chua} chỗ) nhỏ hơn ${guests} khách.</div>` : ''}
+          ${Number(tb.capacity) < Number(guests) ? `<div class="ay-note text-[11px] text-amber-300 pt-1">Lưu ý: Sức chứa bàn (${tb.capacity} chỗ) nhỏ hơn ${guests} khách.</div>` : ''}
         `
         : '<span class="text-[#98a59b]">Chưa có bàn trống phù hợp cho khung giờ và số khách này.</span>';
 

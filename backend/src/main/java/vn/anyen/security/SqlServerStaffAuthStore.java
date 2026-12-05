@@ -1,5 +1,6 @@
 package vn.anyen.security;
 
+import vn.anyen.model.StaffProfile;
 import vn.anyen.repository.PersistenceException;
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
@@ -61,6 +62,30 @@ public final class SqlServerStaffAuthStore {
             statement.setString(1, tokenHash(token));
             try (ResultSet row = statement.executeQuery()) {
                 return row.next();
+            }
+        } catch (SQLException error) {
+            throw persistenceFailure(error);
+        }
+    }
+
+    public StaffProfile current(String token) {
+        String sql = "SELECT a.id,n.id AS employee_id,a.email,n.ho_ten,r.ten_vai_tro," +
+            "n.chuc_vu,n.so_dien_thoai,a.dang_hoat_dong " +
+            "FROM dbo.PHIEN_DANG_NHAP s " +
+            "JOIN dbo.TAI_KHOAN a ON a.id=s.tai_khoan_id " +
+            "JOIN dbo.VAI_TRO r ON r.id=a.vai_tro_id " +
+            "JOIN dbo.NHAN_VIEN n ON n.tai_khoan_id=a.id " +
+            "WHERE s.refresh_hash=? AND s.da_thu_hoi=0 AND s.thoi_gian_het_han>SYSUTCDATETIME() " +
+            "AND a.dang_hoat_dong=1 AND r.ten_vai_tro IN (N'Quản lý',N'Nhân viên')";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, tokenHash(token));
+            try (ResultSet row = statement.executeQuery()) {
+                if (!row.next()) return null;
+                return new StaffProfile(row.getInt("id"), row.getInt("employee_id"),
+                    row.getString("email"), row.getString("ho_ten"), row.getString("ten_vai_tro"),
+                    row.getString("chuc_vu"), row.getString("so_dien_thoai"),
+                    row.getBoolean("dang_hoat_dong"));
             }
         } catch (SQLException error) {
             throw persistenceFailure(error);

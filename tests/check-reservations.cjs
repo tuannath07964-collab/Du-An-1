@@ -162,60 +162,20 @@ test('table holds preserve arrival seconds and handle a malformed legacy time', 
   assert.equal(reopened.createReservation({ ...request, ban_id: first.ban.id, gio_den: '12:00' }).ok, false);
 });
 
-test('a member reusing demo ID 6 remains in the registered list and SQL export after reload', async () => {
-  const storage = new Map();
-  let api = openDatabase(storage);
-  const admin = api.getDB().TAI_KHOAN.find(a => a.id === 1);
-  assert.ok((await api.login(admin.email, admin.mat_khau_ma_hoa)).ok);
-  assert.ok(api.deleteRecord('TAI_KHOAN', 6).ok);
-  const email = 'member@example.test';
-  assert.ok((await api.registerCustomer({ ho_ten: 'Hội viên mới', email, mat_khau: 'demo1234' })).ok);
-  assert.equal(api.getDB().TAI_KHOAN.find(a => a.email === email).id, 6);
-  assert.equal(api.isSeedAccount(6), false);
-  api.logout();
-
-  // Simulate data saved before the browser recorded account origin.
-  const legacy = JSON.parse(storage.get(api.STORAGE_KEY));
-  for (const account of legacy.TAI_KHOAN) delete account.is_seed;
-  storage.set(api.STORAGE_KEY, JSON.stringify(legacy));
-  api = openDatabase(storage);
-  const elements = new Map();
-  const document = { addEventListener() {}, getElementById(id) {
-    if (!elements.has(id)) elements.set(id, { innerHTML: '', classList: { add() {}, remove() {} } });
-    return elements.get(id);
-  } };
-  let sql;
-  const page = { window: { AnyenCredentials: { encoded: value => value.startsWith('pbkdf2-sha256$') } }, AnyenDB: api, document, AnyenUI: { renderTopNav() {}, bindTopNavEvents() {}, showToast() {} },
-    navigator: { clipboard: { writeText(value) { sql = value; return Promise.resolve(); } } } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../frontend/src/js/pages/login/login-page.js'), 'utf8'), page);
-  assert.equal(page.copyRegisteredSql, undefined);
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../frontend/src/js/pages/admin/advanced.js'), 'utf8'), page);
-  page.copyRegisteredSql();
-  assert.equal(sql, undefined);
-  for (const id of [2, 3]) {
-    const account = api.getDB().TAI_KHOAN.find(row => row.id === id);
-    assert.ok((await api.login(account.email, account.mat_khau_ma_hoa)).ok);
-    page.copyRegisteredSql();
-    assert.equal(sql, undefined);
-  }
-  assert.ok((await api.login(admin.email, admin.mat_khau_ma_hoa)).ok);
-  page.renderRegisteredAccounts();
-  assert.ok(document.getElementById('registered-accounts-list').innerHTML.includes(email));
-  const demos = document.getElementById('demo-accounts-grid').innerHTML;
-  assert.ok(demos.includes('khach1@gmail.com'));
-  assert.ok(!demos.includes(email));
-  page.copyRegisteredSql();
-  assert.ok(sql.includes(email));
-  assert.ok(!sql.includes('demo1234'));
-  assert.ok((await api.login(email,'demo1234')).ok);
-  assert.equal((await api.login(email,api.getCurrentAccount().mat_khau_ma_hoa)).ok,false);
-  assert.ok(!sql.includes('khach1@gmail.com'));
-  assert.ok((await api.login(admin.email, admin.mat_khau_ma_hoa)).ok);
-  const memberId = api.getDB().TAI_KHOAN.find(row => row.email === email).id;
-  api.getDB().KHACH_HANG.find(row => row.tai_khoan_id === memberId).diem_tich_luy = 'chưa xác định';
-  sql = undefined;
-  page.copyRegisteredSql();
-  assert.equal(sql, undefined);
+test('member login page uses SQL API and has no seeded local accounts or browser DB layer', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'login.html'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'frontend/src/js/pages/login/login-page.js'), 'utf8');
+  const scripts = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi), match => match[1]);
+  assert.ok(scripts.includes('frontend/src/js/data/api-client.js'));
+  assert.ok(scripts.includes('frontend/src/js/data/member-api.js'));
+  assert.equal(scripts.includes('frontend/src/js/data/anyen-db.js'), false);
+  assert.doesNotMatch(html, /\b(?:localStorage|sessionStorage)\b/);
+  assert.doesNotMatch(html, /demo-accounts-grid|tài khoản hội viên mẫu|khach1@gmail\.com/i);
+  assert.doesNotMatch(source, /\bAnyenDB\b|demo-accounts-grid|quickLoginById/);
+  assert.match(source, /memberApi\.register/);
+  assert.match(source, /memberApi\.login/);
+  assert.match(source, /memberApi\.refresh/);
 });
 
 test('role boundaries, verified guest additions and closed invoice immutability', async () => {
@@ -247,20 +207,121 @@ test('role boundaries, verified guest additions and closed invoice immutability'
   assert.equal(JSON.stringify(store), before);
 });
 
-test('all static entry points load local dependencies in the required order', async () => {
+test('static entry points load the correct data layer and local dependencies', async () => {
   for (const file of ['index.html', 'dat-ban.html', 'login.html', 'admin.html']) {
     const root = path.join(__dirname, '..');
     const html = fs.readFileSync(path.join(root, file), 'utf8');
     const scripts = Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi), m => m[1]);
     for (const script of scripts) assert.ok(fs.existsSync(path.join(root, script)), file + ' references ' + script);
-    const db = scripts.indexOf('frontend/src/js/data/anyen-db.js');
-    const utilities = scripts.indexOf('frontend/src/js/core/formatters.js');
-    assert.ok(utilities >= 0 && utilities < db);
-    if (file === 'admin.html') {
-      const dashboard = scripts.indexOf('frontend/src/js/pages/admin/dashboard.js');
-      assert.ok(dashboard > db && dashboard < scripts.indexOf('frontend/src/js/pages/admin.js'));
+    if (file === 'dat-ban.html') {
+      assert.equal(scripts.includes('frontend/src/js/data/storage.js'), false);
+      assert.equal(scripts.includes('frontend/src/js/data/anyen-db.js'), false);
+      assert.equal(scripts.includes('frontend/src/js/ui/booking-receipt.js'), false);
+      assert.doesNotMatch(html, /\b(?:localStorage|sessionStorage)\b/);
+      const utilities = scripts.indexOf('frontend/src/js/data/booking-utils.js');
+      const api = scripts.indexOf('frontend/src/js/data/booking-api.js');
+      const tables = scripts.indexOf('frontend/src/js/pages/booking/tables.js');
+      assert.ok(utilities >= 0 && utilities < api && api < tables);
+      const apiClient = fs.readFileSync(path.join(root, 'frontend/src/js/data/booking-api.js'), 'utf8');
+      assert.doesNotMatch(apiClient, /\b(?:localStorage|sessionStorage)\b/);
+    } else if (file === 'login.html') {
+      assert.equal(scripts.includes('frontend/src/js/data/anyen-db.js'), false);
+      assert.doesNotMatch(html, /\b(?:localStorage|sessionStorage)\b/);
+      const client = scripts.indexOf('frontend/src/js/data/api-client.js');
+      const memberApi = scripts.indexOf('frontend/src/js/data/member-api.js');
+      const memberPage = scripts.indexOf('frontend/src/js/pages/login/login-page.js');
+      assert.ok(client >= 0 && client < memberApi && memberApi < memberPage);
+    } else if (file === 'index.html') {
+      assert.equal(scripts.includes('frontend/src/js/data/anyen-db.js'), false);
+      assert.doesNotMatch(html, /\b(?:localStorage|sessionStorage)\b/);
+      const bookingUtils = scripts.indexOf('frontend/src/js/data/booking-utils.js');
+      const bookingApi = scripts.indexOf('frontend/src/js/data/booking-api.js');
+      const quickBooking = scripts.indexOf('frontend/src/js/pages/home/quick-booking.js');
+      assert.ok(bookingUtils >= 0 && bookingUtils < bookingApi && bookingApi < quickBooking);
+      const quickBookingSource = fs.readFileSync(path.join(root, 'frontend/src/js/pages/home/quick-booking.js'), 'utf8');
+      assert.match(quickBookingSource, /BookingApi\.todayBoard\(\)/);
+      assert.match(quickBookingSource, /BookingApi\.create\(/);
+      assert.doesNotMatch(quickBookingSource, /AnyenDB|localStorage|sessionStorage/);
+    } else if (file === 'admin.html') {
+      assert.equal(scripts.includes('frontend/src/js/data/anyen-db.js'), false);
+      assert.equal(scripts.includes('frontend/src/js/data/seed.js'), false);
+      const client = scripts.indexOf('frontend/src/js/data/api-client.js');
+      const staffApi = scripts.indexOf('frontend/src/js/data/staff-api.js');
+      const admin = scripts.indexOf('frontend/src/js/pages/admin.js');
+      assert.ok(client >= 0 && client < staffApi && staffApi < admin);
+      assert.doesNotMatch(html, /\b(?:localStorage|AnyenDB)\b/);
     }
   }
+});
+
+test('booking API rechecks SQL readiness instead of reusing a stale mode', async () => {
+  let database = 'sqlserver';
+  const requested = [];
+  const fetch = async url => {
+    requested.push(url);
+    const payload = url.endsWith('/ready') ? { database } : [];
+    return { ok: true, json: async () => payload };
+  };
+  const window = {
+    ANYEN_API_BASE: 'http://api.test/api',
+    location: { href: 'http://localhost:8080/' }
+  };
+  const apiSources = ['frontend/src/js/data/api-client.js', 'frontend/src/js/data/booking-api.js']
+    .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
+  vm.runInNewContext(apiSources, { window, fetch, URL, URLSearchParams });
+  await window.BookingApi.tables({ date: '2099-01-01', time: '18:30', guests: 2 });
+  database = 'memory-fallback';
+  await assert.rejects(
+    window.BookingApi.tables({ date: '2099-01-01', time: '18:30', guests: 2 }),
+    /chế độ bộ nhớ/
+  );
+  assert.equal(requested.filter(url => url.endsWith('/ready')).length, 2);
+  assert.equal(requested.filter(url => url.includes('/tables?')).length, 1);
+});
+
+test('member API keeps a tab-scoped Bearer session and refreshes the SQL profile', async () => {
+  const values = new Map();
+  const requests = [];
+  const profile = { id: 8, name: 'Hội viên SQL', email: 'member@example.test', points: 50, vouchers: [] };
+  const fetch = async (url, options = {}) => {
+    requests.push({url, options});
+    const path = new URL(url).pathname;
+    const payload = path.endsWith('/ready') ? {database:'sqlserver'}
+      : path.endsWith('/members/register') || path.endsWith('/members/login')
+        ? {token:'test-bearer-token-012345678901234567890123456789012345',member:profile}
+        : path.endsWith('/members/logout') ? {ok:true} : profile;
+    return {ok:true,status:200,json:async()=>payload};
+  };
+  const sessionStorage = {
+    getItem:key=>values.get(key) ?? null,
+    setItem:(key,value)=>values.set(key,String(value)),
+    removeItem:key=>values.delete(key)
+  };
+  const window = {
+    ANYEN_API_BASE:'http://api.test/api',
+    location:{href:'http://localhost:8080/'}
+  };
+  const context = {window,fetch,URL,URLSearchParams,sessionStorage};
+  vm.runInNewContext([
+    'frontend/src/js/data/api-client.js',
+    'frontend/src/js/data/member-api.js'
+  ].map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')).join('\n'),context);
+
+  const signedIn = await window.AnYenMemberApi.register({
+    name:'Hội viên SQL',phone:'0901234567',email:profile.email,password:'member-pass-123'
+  });
+  assert.equal(signedIn.member.points,50);
+  assert.equal(values.get('anyen.member.session.v1'),'test-bearer-token-012345678901234567890123456789012345');
+  assert.equal(window.AnYenMemberApi.getSessionContext().authenticated,true);
+  assert.ok(requests.some(request=>request.url.endsWith('/members/register')));
+  const refreshed = await window.AnYenMemberApi.refresh();
+  assert.equal(refreshed.member.email,profile.email);
+  assert.ok(requests.some(request=>request.url.endsWith('/members/me') &&
+    request.options.headers.Authorization.startsWith('Bearer ')));
+  await window.AnYenMemberApi.logout();
+  assert.equal(values.has('anyen.member.session.v1'),false);
+  assert.equal(window.AnYenMemberApi.getSessionContext().authenticated,false);
+  assert.ok(requests.some(request=>request.url.endsWith('/members/logout')));
 });
 
 test('quota failure and stale tabs preserve the last durable reservation', () => {
