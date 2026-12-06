@@ -1,7 +1,25 @@
 # CHANGELOG - AnYen Reservation Concept
 
-## 05/12/2026
+## 06/12/2026
 
+### [2026-12-06] - Đồng bộ Java 25 LTS & Nâng cấp kiểm thử tích hợp SQL Server
+
+#### Changed
+- **Môi trường biên dịch và thực thi:** Chuẩn hóa build Maven và tiến trình test trên Java 25 LTS (Temurin 25.0.5.1+2), tránh chạy bytecode Java 25 trên runtime Java 21 gây `UnsupportedClassVersionError` (class version 69).
+- **Kiểm thử SQL Server:** Điều chỉnh hóa đơn 0 đồng đặt trước 20–28 ngày và dùng `guests: 2` cho bàn B02, phù hợp giới hạn 30 ngày và sức chứa bàn.
+- **Kiểm thử rollback importer:** Fixture nhập các bản ghi hợp lệ trước (bao gồm món #73001 giá 12500), sau đó gây lỗi tràn số ở món #73002 (`gia: 1e30`). Sau commit thất bại, kiểm tra đăng nhập hội viên mới trả 401 và dry-run lại vẫn `ready: true`.
+
+#### Verified
+- **In-memory, REST API và UI:** Theo kết quả chạy được cung cấp, `node --test tests/*.cjs` đạt 37 pass, 0 fail, 1 SQL integration test skipped khi không cấu hình DB (18.48 giây).
+- **SQL Server integration:** Theo kết quả chạy được cung cấp, `node --test tests/sqlserver-persistence.cjs` đạt 1 pass, 0 fail trên SQL Server Express `AnYen_Reservation_Dev` (22.97 giây), bao gồm Flyway V1–V6, persistence qua 3 lần restart, concurrency/409, idempotency, RBAC, checkout 0 đồng và hai assertion rollback nêu trên.
+
+- [Added] Báo cáo kiểm toán mã nguồn `docs/source-code-audit-2026-12-05.md`, đối chiếu migrations V1–V6, luồng admin SQL, importer, CI và ghi rõ bằng chứng kiểm thử/chưa kiểm chứng.
+- [Added] Đặc tả OpenAPI 3.0 tại `docs/openapi.yaml` cho API đặt bàn, hội viên, nhân viên, hóa đơn, voucher và quản trị; thêm `docs/RUNBOOK.md` cho health/readiness, backup/restore và xử lý Flyway.
+- [Test] Mở rộng SQL integration import để chèn dữ liệu hợp lệ trước bản ghi vượt giới hạn SQL; sau lỗi commit, xác nhận tài khoản không đăng nhập được và dry-run không phát hiện xung đột.
+- [Changed] Đồng bộ README với trạng thái API SQL hiện tại và liên kết OpenAPI, runbook, đặc tả API quản trị.
+
+## 05/12/2026
+- [Changed] Nâng backend Java lên Java 25 LTS; Maven compiler target, GitHub Actions và hướng dẫn chạy đã đồng bộ. Script ưu tiên JDK từ `JAVA_HOME` và từ chối runtime thấp hơn 25.
 - [Added] Chuyển `admin.html` khỏi AnyenDB sang Bearer SQL API: thực đơn/bàn/đơn, cập nhật món và tổng tiền, trạng thái, voucher, thanh toán/điểm, dashboard, khách hàng và quản lý nhân sự chỉ dành cho Quản lý.
 - [Added] CLI `tools/import-local-backup.ps1` hỗ trợ `--dry-run`/`--commit`, giải mã AES-256-GCM, đối soát số lượng/ID trùng, kiểm tra ràng buộc và rollback toàn bộ transaction khi lỗi.
 - [Changed] CI dùng SQL Server 2022 service trên Ubuntu và chạy bài SQL persistence/admin thay vì để test SQL bị skipped.
@@ -10,7 +28,7 @@
 - [Added] API đăng ký/đăng nhập hội viên, xem hồ sơ/điểm/ví voucher và thu hồi phiên Bearer; mật khẩu dùng PBKDF2-HMAC-SHA256, hash phiên lưu SQL, đăng ký tạo tài khoản/hồ sơ/điểm/phiên trong một transaction.
 - [Changed] `login.html` dùng SQL API thay AnyenDB, bỏ tài khoản mẫu lưu cục bộ; Bearer token được giới hạn trong `sessionStorage` theo tab. Flyway V5 thêm index truy vấn ví voucher.
 - [Test] Bổ sung kiểm tra HTTP cho bảng công khai và chế độ SQL bắt buộc, cùng kịch bản SQL integration cho đăng ký, đăng nhập, ví, session persistence/revoke. SQL integration cần database cô lập có cấu hình.
-- [Added] GitHub Actions CI cho build Java 21, kiểm thử frontend, backup/preflight và HTTP API trên Windows.
+- [Added] GitHub Actions CI cho build Java 25, kiểm thử frontend, backup/preflight và HTTP API trên Ubuntu.
 - [Added] Flyway V4 thêm cột `HOA_DON.ma_cu` và unique filtered index để bảo toàn mã tra cứu cũ từ dữ liệu localStorage.
 - [Added] Công cụ sao lưu localStorage bằng AES-256-GCM, xác thực 11 bảng/ID/khóa ngoại và preflight tĩnh tương thích SQL; chưa kết nối DB đích hay nhập dữ liệu.
 - [Added] Tài khoản nhân viên riêng trong SQL mode, PBKDF2-HMAC-SHA256 password hashing, provisioner có kiểm tra email trùng và role.

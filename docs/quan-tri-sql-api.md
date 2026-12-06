@@ -1,6 +1,6 @@
 # API quản trị/quầy trên SQL Server
 
-Trang `admin.html` gọi backend Java 21 qua `frontend/src/js/data/staff-api.js`. Backend kiểm tra Bearer token cho mọi route `/api/staff/*`; chỉ vai trò `Quản lý` được xem hoặc thay đổi tài khoản nhân viên. Dữ liệu thực đơn, hóa đơn, khách hàng, voucher, điểm và nhân sự được đọc/ghi trong SQL Server, không dùng `AnyenDB` hoặc `localStorage`.
+Trang `admin.html` gọi backend Java 25 qua `frontend/src/js/data/staff-api.js`. Backend kiểm tra Bearer token cho mọi route `/api/staff/*`; chỉ vai trò `Quản lý` được xem hoặc thay đổi tài khoản nhân viên. Dữ liệu thực đơn, hóa đơn, khách hàng, voucher, điểm và nhân sự được đọc/ghi trong SQL Server, không dùng `AnyenDB` hoặc `localStorage`.
 
 ## Route
 

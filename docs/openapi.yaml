@@ -1,0 +1,1796 @@
+openapi: 3.0.3
+info:
+  title: An Yên Reservation API
+  version: 1.0.0
+  description: >-
+    Contract for the active Java HTTP API. The server currently binds to
+    loopback by default. Mutating POST requests require X-AnYen-Request: "1".
+servers:
+  - url: http://127.0.0.1:8081/api
+    description: Local backend API; use the deployment's configured backend origin outside local development
+tags:
+  - name: System
+  - name: Tables
+  - name: Reservations
+  - name: Members
+  - name: Staff
+  - name: Menu
+  - name: Orders
+  - name: Customers
+  - name: Vouchers
+  - name: Employees
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      description: Confirms that the HTTP process is responding; it does not prove SQL availability.
+      responses:
+        "200":
+          description: Process is responding
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /ready:
+    get:
+      tags: [System]
+      summary: Readiness probe
+      description: In SQL mode, returns 503 when the configured database connection is unhealthy. Memory demo mode reports ready with database set to memory-fallback.
+      responses:
+        "200":
+          description: Application can serve requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: Database is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+  /tables:
+    get:
+      tags: [Tables]
+      summary: Get table availability for a time slot
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: time
+          in: query
+          required: true
+          description: Local Vietnam time; HH:mm or HH:mm:ss.
+          schema:
+            type: string
+            pattern: "^[0-2][0-9]:[0-5][0-9](:[0-5][0-9])?$"
+        - name: guests
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Tables that are currently in service, with availability at the requested time
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TableAvailability"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /tables/today:
+    get:
+      tags: [Tables]
+      summary: Get privacy-preserving board for today
+      description: Does not include customer name, phone, email, receipt code, or arrival time.
+      responses:
+        "200":
+          description: Aggregated table state in Asia/Ho_Chi_Minh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayBoard"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /reservations:
+    post:
+      tags: [Reservations]
+      summary: Create a table reservation
+      description: Repeating the same idempotency key and payload returns the original reservation; reusing the key with a different payload returns 409.
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservationCreate"
+      responses:
+        "201":
+          description: Reservation created or idempotently replayed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicReservation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /reservations/lookup:
+    post:
+      tags: [Reservations]
+      summary: Look up a reservation
+      description: Receipt and normalized phone are sent in the request body; the response never includes the phone number.
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservationLookup"
+      responses:
+        "200":
+          description: Matching reservation found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicReservation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /reservations/{receipt}/cancel:
+    post:
+      tags: [Reservations]
+      summary: Cancel a pending reservation
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/Receipt"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservationCancel"
+      responses:
+        "200":
+          description: Reservation is cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationCancelled"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /members/register:
+    post:
+      tags: [Members]
+      summary: Register a member
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberRegistration"
+      responses:
+        "201":
+          description: Member account, profile, welcome points, and session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberAuthentication"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /members/login:
+    post:
+      tags: [Members]
+      summary: Authenticate a member
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberLogin"
+      responses:
+        "200":
+          description: Member authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberAuthentication"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /members/me:
+    get:
+      tags: [Members]
+      summary: Get the authenticated member profile and voucher wallet
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current member profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /members/logout:
+    post:
+      tags: [Members]
+      summary: Revoke the current member session
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      responses:
+        "200":
+          description: Session revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/login:
+    post:
+      tags: [Staff]
+      summary: Authenticate a staff member
+      description: SQL mode accepts email and password as application/x-www-form-urlencoded. Memory demo mode instead accepts the bootstrap key; it does not provide SQL-backed member, menu, or invoice operations.
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                key:
+                  type: string
+                  description: Demo-only bootstrap key; not accepted as SQL staff credentials.
+              additionalProperties: false
+      responses:
+        "200":
+          description: Staff session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /staff/logout:
+    post:
+      tags: [Staff]
+      summary: Revoke the current staff session
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Logout accepted; an absent or invalid token is treated as an idempotent logout.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /staff/me:
+    get:
+      tags: [Staff]
+      summary: Get the authenticated staff profile
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Staff profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffProfile"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/reservations:
+    get:
+      tags: [Staff]
+      summary: List reservations for the staff workspace
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Reservation list including contact details for authorized staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffReservation"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/confirm/{receipt}:
+    post:
+      tags: [Staff, Reservations]
+      summary: Confirm a reservation
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/Receipt"
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current reservation state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffReservation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/SimpleNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/menu:
+    get:
+      tags: [Menu]
+      summary: Get categories and dishes
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Menu data read from SQL Server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Menu"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/tables:
+    get:
+      tags: [Tables]
+      summary: Get staff floor zones and tables
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Dining zones and their tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiningZone"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders:
+    get:
+      tags: [Orders]
+      summary: List invoices
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Invoices ordered newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get an invoice with items, history, and available wallet vouchers
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Invoice details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}/items:
+    post:
+      tags: [Orders]
+      summary: Add a dish to an invoice
+      description: The server reads the current SQL menu price and recalculates totals.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddOrderItem"
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}/items/{dishId}/quantity:
+    post:
+      tags: [Orders]
+      summary: Set a dish quantity on an invoice
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/DishId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOrderItemQuantity"
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}/items/{dishId}/remove:
+    post:
+      tags: [Orders]
+      summary: Remove a dish from an invoice
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/DishId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}/status:
+    post:
+      tags: [Orders]
+      summary: Transition an invoice status
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusChange"
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}/voucher:
+    post:
+      tags: [Vouchers, Orders]
+      summary: Apply or clear an invoice wallet voucher
+      description: Send an empty walletVoucherId string to clear the voucher. Null is not accepted by the current JSON field parser.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyOrderVoucher"
+      responses:
+        "200":
+          description: Updated invoice and totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/orders/{id}/pay:
+    post:
+      tags: [Orders]
+      summary: Pay an invoice and award member points
+      description: Payment, wallet voucher consumption, invoice status, and points update atomically. A zero-value invoice earns zero points.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayOrder"
+      responses:
+        "200":
+          description: Paid invoice and points awarded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/OrderDetail"
+                  - type: object
+                    required: [pointsAwarded]
+                    properties:
+                      pointsAwarded:
+                        type: integer
+                        minimum: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/dashboard:
+    get:
+      tags: [Staff]
+      summary: Get dashboard metrics and recent activity
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Dashboard aggregate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/customers:
+    get:
+      tags: [Customers]
+      summary: List customers and member balances
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Customer list for authorized staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/customers/{id}/exchange:
+    post:
+      tags: [Customers, Vouchers]
+      summary: Exchange member points for a wallet voucher
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/CustomerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExchangeVoucher"
+      responses:
+        "201":
+          description: Points deducted and voucher added to wallet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoucherExchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/vouchers:
+    get:
+      tags: [Vouchers]
+      summary: List active voucher offers
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Active vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoucherOffer"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/employees:
+    get:
+      tags: [Employees]
+      summary: List employees
+      description: Manager role required; an authenticated non-manager receives 403.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Employee accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      tags: [Employees]
+      summary: Create an employee account
+      description: Manager role required; password must be 12-128 characters.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeCreate"
+      responses:
+        "201":
+          description: Employee created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /staff/employees/{id}:
+    post:
+      tags: [Employees]
+      summary: Update an employee profile, role, active state, or password
+      description: Manager role required. A manager cannot deactivate or demote their own current account. Omit password to leave it unchanged.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/RequestMarker"
+        - $ref: "#/components/parameters/EmployeeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeUpdate"
+      responses:
+        "200":
+          description: Updated employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/SimpleUnauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    RequestMarker:
+      name: X-AnYen-Request
+      in: header
+      required: true
+      description: Required on every POST request.
+      schema:
+        type: string
+        enum: ["1"]
+    Receipt:
+      name: receipt
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    DishId:
+      name: dishId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    CustomerId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    EmployeeId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  responses:
+    BadRequest:
+      description: Invalid input or query
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Request marker, origin, or role is not permitted
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Missing, expired, revoked, or invalid member bearer token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    SimpleUnauthorized:
+      description: Missing or expired staff bearer token; current implementation returns a minimal error body
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SimpleError"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    SimpleNotFound:
+      description: Reservation not found in the selected store
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SimpleError"
+    Conflict:
+      description: Business rule or concurrency conflict
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/ErrorEnvelope"
+              - $ref: "#/components/schemas/SimpleError"
+    RequestTooLarge:
+      description: Request body exceeds 4096 bytes
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/ErrorEnvelope"
+              - $ref: "#/components/schemas/SimpleError"
+    UnsupportedMediaType:
+      description: Unsupported request content type
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/ErrorEnvelope"
+              - $ref: "#/components/schemas/SimpleError"
+    RateLimited:
+      description: >-
+        Per-process request budget exceeded; response includes Retry-After with
+        a delay of 60 seconds.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            example: 60
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unavailable:
+      description: SQL Server or SQL-backed feature is unavailable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    Health:
+      type: object
+      required: [status, service, database]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+          example: anyen-reservation
+        database:
+          type: string
+          enum: [sqlserver, memory-fallback]
+    Readiness:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ready, not-ready]
+        database:
+          type: string
+          enum: [sqlserver, memory-fallback]
+    ErrorEnvelope:
+      type: object
+      required: [error, code, correlationId]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        correlationId:
+          type: string
+    SimpleError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        correlationId:
+          type: string
+    Ok:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+    TableAvailability:
+      type: object
+      required: [code, capacity, zone, zoneId, status]
+      properties:
+        code:
+          type: string
+        capacity:
+          type: integer
+        zone:
+          type: string
+        zoneId:
+          type: integer
+        status:
+          type: string
+          enum: [free, pending, confirmed]
+        suitableForGuests:
+          type: boolean
+    TodayBoard:
+      type: object
+      required: [date, summary, tables]
+      properties:
+        date:
+          type: string
+          format: date
+        summary:
+          type: object
+          required: [reservations, pending, busy, guests]
+          properties:
+            reservations:
+              type: integer
+            pending:
+              type: integer
+            busy:
+              type: integer
+            guests:
+              type: integer
+        tables:
+          type: array
+          items:
+            type: object
+            required: [code, zone, capacity, status, reservations, guests]
+            properties:
+              code:
+                type: string
+              zone:
+                type: string
+              capacity:
+                type: integer
+              status:
+                type: string
+                enum: [free, pending, confirmed, serving, maintenance, unavailable]
+              reservations:
+                type: integer
+              guests:
+                type: integer
+    ReservationCreate:
+      type: object
+      required: [date, time, guests, name, phone]
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+          description: Local Vietnam time, HH:mm or HH:mm:ss.
+          pattern: "^[0-2][0-9]:[0-5][0-9](:[0-5][0-9])?$"
+        guests:
+          type: integer
+          minimum: 1
+          maximum: 50
+        table:
+          type: string
+          maxLength: 20
+          description: Optional table code; an empty string requests automatic allocation.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          type: string
+          description: Vietnamese phone number; spaces, punctuation and +84 prefix are normalized.
+        note:
+          type: string
+          maxLength: 1000
+    ReservationLookup:
+      type: object
+      required: [receipt, phone]
+      additionalProperties: false
+      properties:
+        receipt:
+          type: string
+          format: uuid
+        phone:
+          type: string
+    ReservationCancel:
+      type: object
+      required: [phone]
+      additionalProperties: false
+      properties:
+        phone:
+          type: string
+    PublicReservation:
+      type: object
+      required: [receipt, table, arrival, guests, status]
+      properties:
+        receipt:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Included in lookup response; omitted from create response.
+        table:
+          type: string
+        arrival:
+          type: string
+          description: Local date-time in Asia/Ho_Chi_Minh, without a timezone suffix.
+          example: "2026-12-10T19:00"
+        guests:
+          type: integer
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled]
+    ReservationCancelled:
+      type: object
+      required: [receipt, status]
+      properties:
+        receipt:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [cancelled]
+    StaffReservation:
+      type: object
+      required: [receipt, name, phone, table, arrival, guests, status]
+      properties:
+        receipt:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        table:
+          type: string
+        arrival:
+          type: string
+        guests:
+          type: integer
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled]
+    MemberRegistration:
+      type: object
+      required: [name, phone, email, password]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        phone:
+          type: string
+          description: Normalized to a valid 10-digit Vietnamese number.
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+    MemberLogin:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    MemberAuthentication:
+      type: object
+      required: [token, member]
+      properties:
+        token:
+          type: string
+          description: Opaque Bearer token; store in sessionStorage only.
+        member:
+          $ref: "#/components/schemas/MemberProfile"
+    MemberProfile:
+      type: object
+      required: [id, name, email, points, vouchers]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        points:
+          type: integer
+          minimum: 0
+        vouchers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberVoucher"
+    MemberVoucher:
+      type: object
+      required: [code, description, type, value, minimumOrder, pointsCost, used, active, available, receivedAt]
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+        value:
+          type: number
+          format: double
+        minimumOrder:
+          type: number
+          format: double
+        pointsCost:
+          type: integer
+        used:
+          type: boolean
+        active:
+          type: boolean
+        available:
+          type: boolean
+        receivedAt:
+          type: string
+          format: date-time
+    TokenResponse:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Opaque Bearer token.
+    StaffProfile:
+      type: object
+      required: [accountId, employeeId, email, name, role, jobTitle, phone, active]
+      properties:
+        accountId:
+          type: integer
+        employeeId:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: ["Quản lý", "Nhân viên"]
+        jobTitle:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+    Menu:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [id, name, dishes]
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              dishes:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Dish"
+    Dish:
+      type: object
+      required: [id, name, price, image, description, available]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        price:
+          type: number
+          format: double
+        image:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        available:
+          type: boolean
+    DiningZone:
+      type: object
+      required: [id, name, description, active, tables, tableCount]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        tableCount:
+          type: integer
+        tables:
+          type: array
+          items:
+            type: object
+            required: [id, code, capacity, status]
+            properties:
+              id:
+                type: integer
+              code:
+                type: string
+              capacity:
+                type: integer
+              status:
+                type: string
+    Order:
+      type: object
+      required: [id, bookingCode, customerId, tableId, tableCode, zoneName, name, date, time, guestCount, subtotal, discount, total, status, itemCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+        bookingCode:
+          type: string
+          format: uuid
+        customerId:
+          type: integer
+        employeeId:
+          type: integer
+          nullable: true
+        tableId:
+          type: integer
+        tableCode:
+          type: string
+        zoneName:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+        time:
+          type: string
+        guestCount:
+          type: integer
+        note:
+          type: string
+          nullable: true
+        voucherCode:
+          type: string
+          nullable: true
+        walletVoucherId:
+          type: string
+          format: uuid
+          nullable: true
+        subtotal:
+          type: number
+          format: double
+        discount:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        paymentMethod:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: ["Chờ xác nhận", "Đã xác nhận", "Đang phục vụ", "Đã thanh toán", "Đã hủy"]
+        confirmedAt:
+          type: string
+          nullable: true
+        paidAt:
+          type: string
+          nullable: true
+        itemCount:
+          type: integer
+    OrderDetail:
+      allOf:
+        - $ref: "#/components/schemas/Order"
+        - type: object
+          required: [items, history, vouchers]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [dishId, name, quantity, unitPrice, lineTotal]
+                properties:
+                  dishId:
+                    type: integer
+                  name:
+                    type: string
+                  quantity:
+                    type: integer
+                  unitPrice:
+                    type: number
+                    format: double
+                  lineTotal:
+                    type: number
+                    format: double
+            history:
+              type: array
+              items:
+                type: object
+                required: [status, time, actor]
+                properties:
+                  previousStatus:
+                    type: string
+                    nullable: true
+                  status:
+                    type: string
+                  time:
+                    type: string
+                  actor:
+                    type: string
+            vouchers:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderVoucher"
+    OrderVoucher:
+      type: object
+      required: [walletId, code, type, value, minimumOrder]
+      properties:
+        walletId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        description:
+          type: string
+          nullable: true
+        type:
+          type: string
+        value:
+          type: number
+          format: double
+        minimumOrder:
+          type: number
+          format: double
+    AddOrderItem:
+      type: object
+      required: [dishId, quantity]
+      additionalProperties: false
+      properties:
+        dishId:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    SetOrderItemQuantity:
+      type: object
+      required: [quantity]
+      additionalProperties: false
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    OrderStatusChange:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: ["Đã xác nhận", "Đang phục vụ", "Đã thanh toán", "Đã hủy"]
+    ApplyOrderVoucher:
+      type: object
+      required: [walletVoucherId]
+      additionalProperties: false
+      properties:
+        walletVoucherId:
+          type: string
+          maxLength: 36
+          description: Wallet voucher UUID, or empty string to remove the current voucher.
+    PayOrder:
+      type: object
+      required: [paymentMethod]
+      additionalProperties: false
+      properties:
+        paymentMethod:
+          type: string
+          enum: ["Tiền mặt", "Chuyển khoản VietQR", "Thẻ tín dụng", "Ví điện tử"]
+    Dashboard:
+      type: object
+      required: [today, todayOrders, pendingOrders, tableCount, customerCount, pointsTotal, todayRevenue, totalRevenue, activeRevenue, occupiedTables, activeOrders, recentHistory]
+      properties:
+        today:
+          type: string
+          format: date
+        todayOrders:
+          type: integer
+        pendingOrders:
+          type: integer
+        tableCount:
+          type: integer
+        customerCount:
+          type: integer
+        pointsTotal:
+          type: integer
+          format: int64
+        todayRevenue:
+          type: number
+          format: double
+        totalRevenue:
+          type: number
+          format: double
+        activeRevenue:
+          type: number
+          format: double
+        occupiedTables:
+          type: integer
+        activeOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        recentHistory:
+          type: array
+          items:
+            type: object
+            required: [orderId, status, time, actor]
+            properties:
+              orderId:
+                type: integer
+                format: int64
+              previousStatus:
+                type: string
+                nullable: true
+              status:
+                type: string
+              time:
+                type: string
+              actor:
+                type: string
+    Customer:
+      type: object
+      required: [id, name, points, visits, voucherCount]
+      properties:
+        id:
+          type: integer
+        accountId:
+          type: integer
+          nullable: true
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        points:
+          type: integer
+        visits:
+          type: integer
+        voucherCount:
+          type: integer
+    VoucherOffer:
+      type: object
+      required: [id, code, type, value, minimumOrder, pointsCost]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        description:
+          type: string
+          nullable: true
+        type:
+          type: string
+        value:
+          type: number
+          format: double
+        minimumOrder:
+          type: number
+          format: double
+        pointsCost:
+          type: integer
+    ExchangeVoucher:
+      type: object
+      required: [voucherCode]
+      additionalProperties: false
+      properties:
+        voucherCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+    VoucherExchange:
+      type: object
+      required: [customerId, walletVoucherId, voucherCode, pointsSpent, pointsBalance]
+      properties:
+        customerId:
+          type: integer
+        walletVoucherId:
+          type: string
+          format: uuid
+        voucherCode:
+          type: string
+        description:
+          type: string
+        pointsSpent:
+          type: integer
+        pointsBalance:
+          type: integer
+    Employee:
+      type: object
+      required: [id, accountId, name, phone, jobTitle, email, active, role, lastLogin, hiredAt]
+      properties:
+        id:
+          type: integer
+        accountId:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        jobTitle:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+        active:
+          type: boolean
+        role:
+          type: string
+          enum: ["Quản lý", "Nhân viên"]
+        lastLogin:
+          type: string
+          nullable: true
+        hiredAt:
+          type: string
+          format: date
+          nullable: true
+    EmployeeCreate:
+      type: object
+      required: [name, email, password, role]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+        role:
+          type: string
+          enum: ["Quản lý", "Nhân viên"]
+        phone:
+          type: string
+          maxLength: 20
+        jobTitle:
+          type: string
+          maxLength: 150
+    EmployeeUpdate:
+      type: object
+      required: [name, role, active]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        role:
+          type: string
+          enum: ["Quản lý", "Nhân viên"]
+        active:
+          type: boolean
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+        phone:
+          type: string
+          maxLength: 20
+        jobTitle:
+          type: string
+          maxLength: 150

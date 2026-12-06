@@ -205,9 +205,10 @@ test('SQL Server bookings survive backend restart and serialize concurrent reque
     });
     const zeroInvoiceResponse=await post({
       ...request,
-      date:new Date(Date.now()+randomInt(20,40)*86400000).toISOString().slice(0,10),
+      date:new Date(Date.now()+randomInt(20,28)*86400000).toISOString().slice(0,10),
       time:'21:15',
       table:'B02',
+      guests:2,
       name:'Zero amount integration',
       phone:'09'+String(randomInt(10000000,99999999))
     });
@@ -345,12 +346,34 @@ test('SQL Server bookings survive backend restart and serialize concurrent reque
       assert.equal(duplicate.status,1);
       assert.match(duplicate.stdout,/TAI_KHOAN\.email/);
 
-      const rollbackFile=await writeBackup('rollback',makeSnapshot(randomUUID(),1e30));
-      const rejected=runImport(rollbackFile,'--commit');
-      assert.equal(rejected.status,1);
-      const afterRollback=runImport(rollbackFile,'--dry-run');
-      assert.equal(afterRollback.status,0,afterRollback.stderr);
-      assert.equal(JSON.parse(afterRollback.stdout).ready,true);
+      const rollbackSuffix = randomUUID();
+      const rollbackSnapshot = makeSnapshot(rollbackSuffix, 12500);
+      rollbackSnapshot.MON_AN.push({
+        id: 73002,
+        danh_muc_id: 73001,
+        ten_mon: 'Overflow dish ' + rollbackSuffix,
+        gia: 1e30,
+        hinh_anh: '',
+        mo_ta: 'Triggers mid-transaction rollback',
+        con_phuc_vu: true
+      });
+      const rollbackFile = await writeBackup('rollback', rollbackSnapshot);
+      const rejected = runImport(rollbackFile, '--commit');
+      assert.equal(rejected.status, 1);
+
+      const leakedLogin = await fetch(thirdBase + 'members/login', {
+        method: 'POST',
+        headers: { 'X-AnYen-Request': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'import-' + rollbackSuffix + '@test.invalid',
+          password: importedMemberPassword
+        })
+      });
+      assert.equal(leakedLogin.status, 401);
+
+      const afterRollback = runImport(rollbackFile, '--dry-run');
+      assert.equal(afterRollback.status, 0, afterRollback.stderr);
+      assert.equal(JSON.parse(afterRollback.stdout).ready, true);
     } finally {
       rmSync(importDirectory,{recursive:true,force:true});
     }

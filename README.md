@@ -1,6 +1,6 @@
 # An Yên — Website đặt bàn nhà hàng
 
-Concept website đặt bàn nhà hàng đa trang (đặt bàn, bảng điều phối hôm nay, hội viên và toàn bộ quầy/quản trị gọi SQL API; nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 21 tại cổng `8081`.
+Concept website đặt bàn nhà hàng đa trang (đặt bàn, bảng điều phối hôm nay, hội viên và toàn bộ quầy/quản trị gọi SQL API; nhạc dùng IndexedDB, mô hình 3D `<model-viewer>`) kèm backend Java 25 (LTS) tại cổng `8081`.
 
 ---
 
@@ -33,8 +33,8 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 │           ├── login/login-page.js              # Logic trang login.html (đăng nhập, đăng ký)
 │           ├── admin.js              # Logic cổng nội bộ admin.html (drawer chống bấm nhầm x2, đổi điểm, báo cáo, nhân sự)
 │           └── admin-redirect.js     # Script chuyển hướng cho quan-ly.html
-├── backend/                          # Backend Java 21; SQL Server cho đặt bàn, RAM chỉ dùng demo cục bộ
-│   ├── pom.xml                       # Cấu hình dự án Maven (vn.anyen:reservation-server:0.1.0, Java 21)
+├── backend/                          # Backend Java 25; SQL Server cho đặt bàn, RAM chỉ dùng demo cục bộ
+│   ├── pom.xml                       # Cấu hình dự án Maven (vn.anyen:reservation-server:0.1.0, Java 25)
 │   ├── run.ps1                       # Script biên dịch & khởi chạy server trên 127.0.0.1 (mặc định cổng 8081)
 │   └── src/main/
 │       ├── java/vn/anyen/
@@ -54,7 +54,7 @@ Trước khi làm việc với dự án, đọc [Sổ tay quy tắc lập trình
 ├── 3d-source/                        # Tệp .blend gốc & script Blender create_restaurant_model.py
 ├── tools/                            # Tiện ích 3D, backup đã mã hóa và CLI import SQL có dry-run
 ├── tests/                            # kiểm thử dữ liệu, HTTP Java và trình duyệt
-├── docs/                             # TASKS.md, ERD và tài liệu rà soát dự án
+├── docs/                             # ERD, đặc tả API, OpenAPI, runbook và báo cáo audit
 ├── archive/                          # checkpoints.tar.xz (nén các bản HTML lịch sử, mô hình rồng cũ & .blend1)
 ├── READ_ME_FIRST.md                  # Quy tắc bắt buộc khi tiếp nhận & chỉnh sửa dự án
 ├── UPGRADE-NOTES.txt                 # Nhật ký kỹ thuật & hướng dẫn nâng cấp dữ liệu trình duyệt
@@ -91,9 +91,9 @@ Mở `http://127.0.0.1:8080/` bằng Chrome hoặc Edge có WebGL 2. Toàn bộ 
 
 ---
 
-## Chạy thử backend đặt bàn (Java 21)
+## Chạy thử backend đặt bàn (Java 25 LTS)
 
-Cần **JDK 21 và Maven** để đóng gói backend. Script dùng JAR thực thi kèm JDBC/Flyway/Hikari; nếu có `ANYEN_DB_URL`, backend bắt buộc dùng SQL Server và tự chạy Flyway. Nếu không có URL, nó dùng kho RAM chỉ cho demo cục bộ. Khi Maven không có trên `PATH`, script chỉ chạy JAR đã được đóng gói sẵn và không biên dịch nguồn bằng `javac`.
+Cần **JDK 25 trở lên và Maven** để đóng gói backend. Nếu máy có nhiều phiên bản Java, đặt `JAVA_HOME` trỏ đến JDK 25; script dùng runtime này để build và chạy backend. Script dùng JAR thực thi kèm JDBC/Flyway/Hikari; nếu có `ANYEN_DB_URL`, backend bắt buộc dùng SQL Server và tự chạy Flyway. Nếu không có URL, nó dùng kho RAM chỉ cho demo cục bộ. Khi Maven không có trên `PATH`, script chỉ chạy JAR đã được đóng gói sẵn và không biên dịch nguồn bằng `javac`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File backend/run.ps1
@@ -107,7 +107,7 @@ Script đóng gói mã nguồn khi Maven có trên `PATH`; nếu không, cần c
 - Khi dùng SQL Server: tạo tài khoản nhân viên riêng bằng provisioner bên dưới. Đăng nhập dùng email/mật khẩu, PBKDF2-HMAC-SHA256 (210.000 vòng); phiên Bearer lưu dạng SHA-256 trong SQL, hết hạn sau 8 giờ và có thể thu hồi qua `/api/staff/logout`. API quầy chỉ chấp nhận tài khoản đang hoạt động có vai trò `Nhân viên` hoặc `Quản lý`.
 - Khi chạy frontend tại `http://127.0.0.1:8080`, trang đặt bàn gọi API tại `http://127.0.0.1:8081/api`; có thể đổi URL bằng `window.ANYEN_API_BASE`. Backend mặc định chỉ cho phép CORS từ hai origin localhost:8080; đặt `ANYEN_CORS_ORIGINS` (danh sách origin phân tách bằng dấu phẩy) khi dùng origin khác.
 - Giao diện đặt bàn chính yêu cầu `/api/ready` báo `database: "sqlserver"`; chế độ RAM chỉ dùng giao diện demo backend riêng, không nhận đặt bàn từ `dat-ban.html`.
-- API quầy, phân quyền quản lý và hợp đồng lỗi được mô tả tại [docs/quan-tri-sql-api.md](docs/quan-tri-sql-api.md). Để nhập bản backup mã hóa, chạy `tools/import-local-backup.ps1` với `--dry-run` trước `--commit`; giữ mật khẩu backup ngoài dòng lệnh.
+- API quầy, phân quyền quản lý và hợp đồng lỗi được mô tả tại [docs/quan-tri-sql-api.md](docs/quan-tri-sql-api.md); hợp đồng OpenAPI đầy đủ ở [docs/openapi.yaml](docs/openapi.yaml). Báo cáo kiểm toán mới nhất: [docs/source-code-audit-2026-12-05.md](docs/source-code-audit-2026-12-05.md). Để nhập bản backup mã hóa, chạy `tools/import-local-backup.ps1` với `--dry-run` trước `--commit`; giữ mật khẩu backup ngoài dòng lệnh. Quy trình vận hành/backup/restore xem [docs/RUNBOOK.md](docs/RUNBOOK.md).
 - GitHub Actions chạy SQL Server 2022 service và thực thi `tests/sqlserver-persistence.cjs` với database cô lập.
 
 Tạo tài khoản quản lý đầu tiên sau khi cấu hình SQL environment và đóng gói JAR. Không đưa mật khẩu vào tham số dòng lệnh hoặc commit vào file:
@@ -124,7 +124,7 @@ Remove-Item Env:ANYEN_STAFF_PASSWORD,Env:ANYEN_STAFF_EMAIL,Env:ANYEN_STAFF_NAME,
 
 Provisioner chỉ thêm tài khoản mới và từ chối email đã tồn tại; mật khẩu được lưu dưới dạng PBKDF2 hash. Có thể đặt `ANYEN_STAFF_ROLE` là `Nhân viên` để tạo tài khoản quầy. SQL mode không dùng `ANYEN_STAFF_KEY`.
 
-Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Danh sách bàn mẫu gồm 10 bàn (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`). Khi có SQL URL, đơn, tài khoản hội viên, hash phiên và ví voucher dùng SQL Server; Flyway áp dụng migration và dữ liệu giữ sau restart. Khi không có SQL URL, ứng dụng dùng kho RAM chỉ cho demo cục bộ; không thể đăng ký/đăng nhập hội viên. Mã phiếu là UUID ngẫu nhiên nếu không có khóa idempotency; khi gửi khóa, mã phiếu được tạo ổn định để hỗ trợ retry. Gọi món, thanh toán và miền quản trị AnyenDB chưa nối SQL.
+Giao diện backend riêng phục vụ từ `backend/src/main/resources/web/` cho luồng chọn bàn → gửi đơn → nhân viên xác nhận → khách xem trạng thái. Danh sách bàn mẫu gồm 10 bàn (`B01`–`B04`, `VIP01`–`VIP03`, `HT01`–`HT03`). Khi có SQL URL, đơn, tài khoản hội viên, hash phiên, ví voucher, thực đơn và hóa đơn dùng SQL Server; Flyway áp dụng migration và dữ liệu giữ sau restart. Khi không có SQL URL, ứng dụng dùng kho RAM chỉ cho demo cục bộ; không thể đăng ký/đăng nhập hội viên. Mã phiếu là UUID ngẫu nhiên nếu không có khóa idempotency; khi gửi khóa, mã phiếu được tạo ổn định để hỗ trợ retry.
 
 | API | Mục đích |
 |---|---|
@@ -144,15 +144,15 @@ API trả JSON. Yêu cầu ghi cần header `X-AnYen-Request: 1`; tạo đặt b
 
 ---
 
-## Dữ liệu và quy tắc đặt bàn (AnyenDB)
+## Dữ liệu và quy tắc đặt bàn
 
 [ERD hệ thống đặt bàn (11 thực thể)](docs/erd-11-thuc-the.png) là mô hình dữ liệu. Hai biểu mẫu đặt bàn, bảng điều phối tổng hợp và API hội viên trên `index.html`, `dat-ban.html`, `login.html` dùng backend; đơn mới, mã đặt bàn, hồ sơ/điểm/ví hội viên không được ghi vào `localStorage`.
 
-- `frontend/src/js/data/anyen-db.js` còn được dùng cho miền quản trị mô phỏng trong `localStorage` dưới khóa `erd_11_thuc_the_nha_hang_v1`; `index.html` và `login.html` không tải AnyenDB.
+- Các trang khách và `admin.html` dùng SQL API cho nghiệp vụ đặt bàn, hội viên, thực đơn, hóa đơn, voucher và nhân sự. `anyen-db.js` còn trong repo cho dữ liệu demo/legacy và kiểm thử, không được `admin.html` nạp.
 - Trang hội viên chỉ lưu Bearer token trong `sessionStorage` theo tab. Đăng ký/đăng nhập yêu cầu SQL Server; PBKDF2-HMAC-SHA256 băm mật khẩu, SQL lưu hash token phiên và thu hồi khi logout.
 - Mỗi lượt đặt giữ một bàn trong `DINING_MINUTES = 120` phút. Khi khách chưa chọn bàn, hệ thống tìm bàn đủ chỗ nhỏ nhất còn trống trong khung giờ đã chọn.
 - Hóa đơn đi theo luồng `Chờ xác nhận` → `Đã xác nhận` → `Đang phục vụ` → `Đã thanh toán` (hoặc `Đã hủy` từ các trạng thái chưa chốt). Đơn đã hủy hoặc đã thanh toán giải phóng khung giờ.
-- Cổng quản trị vẫn là bản concept dùng dữ liệu trình duyệt; tài khoản mẫu và phân quyền giao diện chỉ phục vụ trình diễn. Điểm/ví hội viên đọc từ SQL nhưng quản lý đổi voucher trong quản trị chưa tích hợp. Xem [đặc tả API đặt bàn, bảng hôm nay và hội viên](docs/luong-dat-ban-sql-api.md).
+- Nhân viên và Quản lý đăng nhập bằng Bearer token từ backend; server kiểm tra quyền cho thao tác quản trị. Xem [đặc tả API đặt bàn, bảng hôm nay và hội viên](docs/luong-dat-ban-sql-api.md), [đặc tả API quản trị](docs/quan-tri-sql-api.md) và [OpenAPI](docs/openapi.yaml).
 
 ---
 
@@ -165,16 +165,16 @@ node --test tests/check-reservations.cjs
 node tests/local-data-backup.cjs
 ```
 
-Trước khi chuyển dữ liệu trình duyệt sang SQL, mở `http://127.0.0.1:8080/tools/local-data-backup.html` trên cùng origin với ứng dụng, tạo tệp sao lưu mã hóa và kiểm tra lại bằng mật khẩu. Dữ liệu chỉ được xử lý trong trình duyệt; công cụ kiểm tra đủ 11 bảng, ID, khóa ngoại và preflight tĩnh một số giới hạn schema SQL. Preflight có thể báo blocker như hash tài khoản mẫu/cũ, mã tra cứu cũ và voucher; nó **không kết nối database đích**, không phải SQL dry-run. Tệp chứa dữ liệu cá nhân/thông tin xác thực nên phải giữ an toàn. Công cụ hiện chưa nhập vào SQL, chưa thay thế localStorage và chưa phải quy trình khôi phục production.
+Để xuất dữ liệu trình duyệt, mở `http://127.0.0.1:8080/tools/local-data-backup.html` trên cùng origin với ứng dụng, tạo tệp sao lưu mã hóa và kiểm tra lại bằng mật khẩu. Công cụ trình duyệt kiểm tra đủ 11 bảng, ID, khóa ngoại và preflight tĩnh một số giới hạn schema SQL; nó **không kết nối database đích**. Để nhập vào SQL, dùng `tools/import-local-backup.ps1`: chạy `--dry-run` để giải mã, kiểm tra và đối soát trước, sau đó mới `--commit` trên database cô lập/đã backup. `--dry-run` là preflight không ghi dữ liệu, không mô phỏng mọi constraint SQL. Tệp backup chứa dữ liệu cá nhân/thông tin xác thực nên phải giữ an toàn.
 
-Đóng gói backend trước khi chạy kiểm thử tích hợp HTTP (cần JDK 21, Maven và Node.js):
+Đóng gói backend trước khi chạy kiểm thử tích hợp HTTP (cần JDK 25, Maven và Node.js):
 
 ```sh
 mvn -f backend/pom.xml package
 node --test --test-force-exit tests/backend-reservations.cjs tests/browser-smoke.cjs tests/check-reservations.cjs tests/local-data-backup.cjs tests/sqlserver-persistence.cjs
 ```
 
-SQL Server integration test được bỏ qua nếu thiếu `ANYEN_DB_URL`, `ANYEN_DB_USER` và `ANYEN_DB_PASSWORD`; chỉ chạy với database cô lập. GitHub Actions workflow tại `.github/workflows/ci.yml` chạy build Java 21, kiểm thử tầng dữ liệu, backup/preflight và HTTP API trên Windows, không kết nối SQL Server thật.
+SQL Server integration test được bỏ qua nếu thiếu `ANYEN_DB_URL`, `ANYEN_DB_USER` và `ANYEN_DB_PASSWORD`; chỉ chạy với database cô lập. GitHub Actions workflow tại `.github/workflows/ci.yml` chạy build Java 25, kiểm thử tầng dữ liệu, backup/preflight và HTTP API, cùng SQL Server integration trên Ubuntu.
 
 ---
 
@@ -231,7 +231,7 @@ Khi bỏ trống trường bàn, API chọn bàn còn trống có sức chứa n
 
 ### Kiểm thử trình duyệt và bản đóng gói
 
-Từ thư mục gốc, dùng Node.js 22 trở lên, JDK 21 và Microsoft Edge hoặc Chromium. `ANYEN_BROWSER` trỏ đến trình duyệt nếu dùng đường dẫn khác mặc định Windows.
+Từ thư mục gốc, dùng Node.js 22 trở lên, JDK 25 và Microsoft Edge hoặc Chromium. `ANYEN_BROWSER` trỏ đến trình duyệt nếu dùng đường dẫn khác mặc định Windows.
 
 ```powershell
 mvn -f backend/pom.xml package
